@@ -478,9 +478,9 @@ describe("multiply perfect and superperfect", () => {
 
 describe("unicode printable", () => {
   it("letters printable, controls not", () => {
-    const a = parseUnicode("41");
+    const a = parseUnicode("0041");
     expect(a.ok && a.value.isPrintable).toBe(true);
-    const nul = parseUnicode("0");
+    const nul = parseUnicode("0000");
     expect(nul.ok && nul.value.isPrintable).toBe(false);
   });
 });
