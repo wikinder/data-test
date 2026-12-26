@@ -30,12 +30,12 @@ const CATEGORIES: readonly Category[] = [
 ];
 
 const FORMS: readonly { category: Category; label: string; placeholder: string }[] = [
-  { category: "integer", label: "Integer", placeholder: "42" },
-  { category: "date", label: "Date", placeholder: "1970-01-01" },
-  { category: "color", label: "Color code", placeholder: "ff0000" },
-  { category: "unicode", label: "Unicode character", placeholder: "3042" },
-  { category: "kanji", label: "Kanji", placeholder: "漢" },
-  { category: "emoji", label: "Emoji", placeholder: "🍣" },
+  { category: "integer", label: "Integer", placeholder: "1111111111111111111" },
+  { category: "date", label: "Date", placeholder: "1969-07-20" },
+  { category: "color", label: "Color code", placeholder: "7f3fbf" },
+  { category: "unicode", label: "Unicode character", placeholder: "10FFFF" },
+  { category: "kanji", label: "Kanji", placeholder: "𱁬" },
+  { category: "emoji", label: "Emoji", placeholder: "👨‍👩‍👧‍👦" },
   {
     category: "chess",
     label: "Chess position (FEN)",
@@ -43,20 +43,20 @@ const FORMS: readonly { category: Category; label: string; placeholder: string }
   },
   {
     category: "shogi",
-    label: "Shogi position (SFEN)",
-    placeholder: "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
+    label: "Shogi position (SFEN / kifu)",
+    placeholder: "▲７六歩 △３四歩 ▲２二角成 △同銀",
   },
 ];
 
 const EXAMPLES: readonly string[] = [
-  "/?integer=42",
-  "/?date=1970-01-01",
-  "/?color=ff0000",
-  "/?unicode=3042",
-  "/?kanji=%E6%BC%A2",
-  "/?emoji=%F0%9F%8D%A3",
-  "/?chess=rnbqkbnr%2Fpppppppp%2F8%2F8%2F8%2F8%2FPPPPPPPP%2FRNBQKBNR%20w%20KQkq%20-%200%201",
-  "/?shogi=lnsgkgsnl%2F1r5b1%2Fppppppppp%2F9%2F9%2F9%2FPPPPPPPPP%2F1B5R1%2FLNSGKGSNL%20b%20-%201",
+  "/?integer=1111111111111111111",
+  "/?date=1969-07-20",
+  "/?color=7f3fbf",
+  "/?unicode=10FFFF",
+  "/?kanji=%F0%B1%81%AC",
+  "/?emoji=%F0%9F%91%A8%E2%80%8D%F0%9F%91%A9%E2%80%8D%F0%9F%91%A7%E2%80%8D%F0%9F%91%A6",
+  "/?chess=rnb1kbnr%2Fpppp1ppp%2F8%2F4p3%2F6Pq%2F5P2%2FPPPPP2P%2FRNBQKBNR%20w%20KQkq%20-%201%203",
+  "/?shogi=%E2%96%B2%EF%BC%97%E5%85%AD%E6%AD%A9%20%E2%96%B3%EF%BC%93%E5%9B%9B%E6%AD%A9%20%E2%96%B2%EF%BC%92%E4%BA%8C%E8%A7%92%E6%88%90%20%E2%96%B3%E5%90%8C%E9%8A%80",
 ];
 
 export default function Page() {
@@ -268,17 +268,17 @@ function ResultPanel({ category, input }: { category: Category; input: string })
       </section>
     );
   if (!result.ok) return <ErrorPanel message={result.error} />;
-  const canonicalHref = `${BASE_PATH}/?${category}=${encodeURIComponent(result.canonicalQueryValue)}`;
   const pods = groupIntoPods(category, result.rows);
   return (
     <section aria-live="polite">
       <h2>{result.title}</h2>
       <section className="pod" aria-label="Input interpretation">
         <h3>Input interpretation</h3>
-        <p>{result.interpretation}</p>
-        <p>
-          Canonical URL: <a href={canonicalHref}>{canonicalHref}</a>
-        </p>
+        {result.interpretation.includes("\n") ? (
+          <pre>{result.interpretation}</pre>
+        ) : (
+          <p className="interpretation">{result.interpretation}</p>
+        )}
         {result.swatch ? (
           <div
             className="swatch"
@@ -287,6 +287,18 @@ function ResultPanel({ category, input }: { category: Category; input: string })
           />
         ) : null}
       </section>
+      {result.moveLinks && result.moveLinks.length > 0 ? (
+        <section className="pod" aria-label="Legal moves">
+          <h3>Legal moves</h3>
+          <ul className="move-links">
+            {result.moveLinks.map(({ move, canonical }) => (
+              <li key={move}>
+                <a href={`${BASE_PATH}/?${category}=${encodeURIComponent(canonical)}`}>{move}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {pods.map((pod) => (
         <section key={pod.title} className="pod" aria-label={pod.title}>
           <h3>{pod.title}</h3>
@@ -296,7 +308,7 @@ function ResultPanel({ category, input }: { category: Category; input: string })
               {pod.rows.map(([name, value]) => (
                 <tr key={name}>
                   <th scope="row">{name}</th>
-                  <td>{value}</td>
+                  <td>{value.includes("\n") ? <pre>{value}</pre> : value}</td>
                 </tr>
               ))}
             </tbody>
@@ -319,7 +331,9 @@ const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]
       "Prime factorization",
       [
         "Prime factors",
+        "Factorization method",
         "Primality",
+        "Primality method",
         "Previous prime",
         "Next prime",
         "Prime gap below",
@@ -647,7 +661,7 @@ function describe(
       return {
         ok: true,
         title: `Date ${d.canonical}`,
-        interpretation: `calendar date ${d.canonical} (${d.weekday})`,
+        interpretation: d.canonical,
         documentTitle: `${d.canonical} (${d.weekday})`,
         canonicalQueryValue: d.canonical,
         rows: [
@@ -696,7 +710,7 @@ function describe(
       return {
         ok: true,
         title: `Color ${d.canonical}`,
-        interpretation: `sRGB color ${d.canonical}`,
+        interpretation: d.canonical,
         documentTitle: `${d.canonical} ${d.nearestNamedColor.name}`,
         canonicalQueryValue: d.hex,
         swatch: d.canonical,
@@ -761,7 +775,7 @@ function describe(
       return {
         ok: true,
         title: `Unicode ${d.character} ${d.canonical}`,
-        interpretation: `Unicode character ${d.character} (${d.canonical})`,
+        interpretation: d.character,
         documentTitle: `${d.character} ${d.canonical}`,
         canonicalQueryValue: d.queryValue,
         rows: unicodeRows(d, nameOf, classesOf),
@@ -774,7 +788,7 @@ function describe(
       return {
         ok: true,
         title: `Emoji ${d.canonical}`,
-        interpretation: `emoji ${d.canonical}`,
+        interpretation: d.canonical,
         documentTitle: d.canonical,
         canonicalQueryValue: d.canonical,
         rows: [
@@ -807,9 +821,10 @@ function describe(
       return {
         ok: true,
         title: "Chess position",
-        interpretation: `chess position, ${d.sideToMove} to move (FEN)`,
+        interpretation: d.boardDiagram,
         documentTitle: `Chess: ${d.sideToMove} to move, ${d.status}`,
         canonicalQueryValue: d.canonical,
+        moveLinks: d.legalMoveSuccessors,
         rows: [
           ["Side to move", d.sideToMove],
           ["Status", d.status],
@@ -843,10 +858,15 @@ function describe(
       return {
         ok: true,
         title: "Shogi position",
-        interpretation: `shogi position, ${d.sideToMove} to move (SFEN)`,
+        interpretation: d.boardDiagram,
         documentTitle: `Shogi: ${d.sideToMove} to move, ${d.status}`,
         canonicalQueryValue: d.canonical,
+        moveLinks: d.legalMoveSuccessors,
         rows: [
+          ["Input kind", d.inputKind],
+          ...(d.kifu === null
+            ? []
+            : [["Moves applied", String(d.movesApplied)] as Row, ["Kifu (USI)", d.kifu] as Row]),
           ["Side to move", d.sideToMove],
           ["Status", d.status],
           ["Legal moves", String(d.legalMoveCount)],
@@ -949,7 +969,7 @@ function describeKanji(d: KanjiData, nameOf: NameOf, classesOf: ClassesOf): Desc
   return {
     ok: true,
     title: `Kanji ${d.character} ${d.canonical}`,
-    interpretation: `kanji ${d.character} (${d.canonical})`,
+    interpretation: d.character,
     documentTitle: `${d.character} ${d.canonical}`,
     canonicalQueryValue: d.character,
     rows,

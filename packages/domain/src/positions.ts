@@ -21,6 +21,8 @@ export interface ChessData {
   readonly blackKingInCheck: boolean;
   readonly legalMoveCount: number;
   readonly legalMoves: readonly string[];
+  /** Each legal move with the canonical FEN of the resulting position. */
+  readonly legalMoveSuccessors: readonly { readonly move: string; readonly canonical: string }[];
   readonly boardDiagram: string;
   readonly status: "normal" | "check" | "checkmate" | "stalemate";
   /** Board-only symmetry: file mirror, and 180-degree rotation with colors swapped. */
@@ -58,6 +60,8 @@ export interface ShogiData {
   readonly goteKingInCheck: boolean;
   readonly legalMoveCount: number;
   readonly legalMoves: readonly string[];
+  /** Each legal move with the canonical SFEN of the resulting position. */
+  readonly legalMoveSuccessors: readonly { readonly move: string; readonly canonical: string }[];
   readonly boardDiagram: string;
   readonly status: "normal" | "check" | "checkmate";
   /** Board+hands symmetry under 180-degree rotation with sides swapped. */
@@ -67,6 +71,12 @@ export interface ShogiData {
    * side to move; the move number is excluded so transpositions match.
    */
   readonly positionHash: string;
+  /** How the position was given: SFEN, USI kifu, or Japanese kifu. */
+  readonly inputKind: "sfen" | "usi-kifu" | "japanese-kifu";
+  /** Moves applied from the initial position (0 for SFEN input). */
+  readonly movesApplied: number;
+  /** Canonical halfwidth kifu (USI moves) when given as kifu, else null. */
+  readonly kifu: string | null;
 }
 
 const CHESS_VALUES: Readonly<Record<string, number>> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -185,6 +195,12 @@ export function parseChess(input: string): Result<ChessData> {
     blackKingInCheck: blackInCheck,
     legalMoveCount,
     legalMoves: chessMoves.map(chessMoveNotation).toSorted(),
+    legalMoveSuccessors: chessMoves
+      .map((move) => ({
+        move: chessMoveNotation(move),
+        canonical: chessSuccessorFen(board, move, side, castling, halfmove, fullmove),
+      }))
+      .toSorted((a, b) => (a.move < b.move ? -1 : 1)),
     boardDiagram: chessDiagram(board),
     status:
       legalMoveCount === 0
@@ -536,7 +552,21 @@ interface ShogiPiece {
 }
 type ShogiBoard = (ShogiPiece | null)[];
 
+const SHOGI_INITIAL_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
+
+/**
+ * One window for shogi positions: an SFEN, or a kifu from the initial
+ * position. Canonical kifu is halfwidth USI moves ("7g7f 3c3d"); Japanese
+ * kifu notation ("▲７六歩 △３四歩", "同歩", "２二角成", "５五角打") is
+ * accepted in the same window. Only the resulting position is reported.
+ */
 export function parseShogi(input: string): Result<ShogiData> {
+  const trimmed = input.trim();
+  if (trimmed.includes("/")) return parseSfen(trimmed);
+  return parseShogiKifu(trimmed);
+}
+
+function parseSfen(input: string): Result<ShogiData> {
   const fields = input.trim().split(/\s+/);
   if (fields.length !== 4)
     return err("Expected an SFEN with four fields (board, turn, hands, move number).");
@@ -668,9 +698,23 @@ export function parseShogi(input: string): Result<ShogiData> {
     goteKingInCheck: goteInCheck,
     legalMoveCount,
     legalMoves: shogiMoves.map((move) => move.notation).toSorted(),
-    boardDiagram: shogiDiagram(board),
+    legalMoveSuccessors: shogiMoves
+      .map((move) => ({
+        move: move.notation,
+        canonical: normalizeSfen(
+          move.board,
+          senteToMove ? "w" : "b",
+          handCountsFromMap(move.hands),
+          String(Number(moveNumber) + 1),
+        ),
+      }))
+      .toSorted((a, b) => (a.move < b.move ? -1 : 1)),
+    boardDiagram: shogiDiagram(board, handCounts, Number(moveNumber)),
     status: legalMoveCount === 0 ? "checkmate" : sideInCheck ? "check" : "normal",
     positionHash: shogiHash(board, handCounts, senteToMove),
+    inputKind: "sfen",
+    movesApplied: 0,
+    kifu: null,
     rotationSymmetric:
       board.every((piece, i) => {
         const opposite = board[80 - i];
@@ -855,6 +899,12 @@ interface ShogiMove {
   readonly hands: Map<string, number>;
   readonly pawnDrop: boolean;
   readonly notation: string;
+  readonly from: number | null;
+  readonly to: number;
+  readonly pieceType: string;
+  readonly wasPromoted: boolean;
+  readonly promote: boolean;
+  readonly drop: boolean;
 }
 
 function shogiLegalMoves(
@@ -870,13 +920,14 @@ function shogiLegalMoves(
     nextHands: Map<string, number>,
     pawnDrop: boolean,
     notation: string,
+    meta: Omit<ShogiMove, "board" | "hands" | "pawnDrop" | "notation">,
   ) => {
     if (shogiKingAttacked(next, sente)) return;
     if (pawnDrop && enforceUchifuzume && shogiKingAttacked(next, !sente)) {
       // Uchifuzume: a pawn drop that checkmates is illegal.
       if (shogiLegalMoves(next, nextHands, !sente, false).length === 0) return;
     }
-    results.push({ board: next, hands: nextHands, pawnDrop, notation });
+    results.push({ board: next, hands: nextHands, pawnDrop, notation, ...meta });
   };
   for (let from = 0; from < 81; from += 1) {
     const piece = board[from];
@@ -924,6 +975,14 @@ function shogiLegalMoves(
           nextHands,
           false,
           `${shogiSquare(from)}${shogiSquare(to)}${promote ? "+" : ""}`,
+          {
+            from,
+            to,
+            pieceType: piece.type,
+            wasPromoted: piece.promoted,
+            promote,
+            drop: false,
+          },
         );
       }
     }
@@ -947,7 +1006,14 @@ function shogiLegalMoves(
       next[to] = { type, promoted: false, sente };
       const nextHands = new Map(hands);
       nextHands.set(key, (nextHands.get(key) ?? 0) - 1);
-      consider(next, nextHands, type === "P", `${type}*${shogiSquare(to)}`);
+      consider(next, nextHands, type === "P", `${type}*${shogiSquare(to)}`, {
+        from: null,
+        to,
+        pieceType: type,
+        wasPromoted: false,
+        promote: false,
+        drop: true,
+      });
     }
   }
   return results;
@@ -1015,22 +1081,67 @@ const SHOGI_PROMOTED_GLYPHS: Readonly<Record<string, string>> = {
   P: "と",
 };
 
-function shogiDiagram(board: ShogiBoard): string {
-  const rows: string[] = [" 987654321"];
+const KANJI_NUMERALS = [
+  "",
+  "",
+  "二",
+  "三",
+  "四",
+  "五",
+  "六",
+  "七",
+  "八",
+  "九",
+  "十",
+  "十一",
+  "十二",
+  "十三",
+  "十四",
+  "十五",
+  "十六",
+  "十七",
+  "十八",
+];
+
+/**
+ * BOD format: gote hand, board with file/rank labels, sente hand, move
+ * number. Gote pieces carry a "v" prefix, empty squares are "・".
+ */
+function shogiDiagram(
+  board: ShogiBoard,
+  handCounts: ReadonlyMap<string, { sente: number; gote: number }>,
+  moveNumber: number,
+): string {
+  const handText = (sente: boolean): string => {
+    const parts: string[] = [];
+    for (const type of "RBGSNLP") {
+      const count = handCounts.get(type)?.[sente ? "sente" : "gote"] ?? 0;
+      if (count > 0) parts.push(`${SHOGI_GLYPHS[type]}${KANJI_NUMERALS[count] ?? count}`);
+    }
+    return parts.length === 0 ? "なし" : parts.join("　");
+  };
+  const rows: string[] = [
+    `後手の持駒：${handText(false)}`,
+    "  ９ ８ ７ ６ ５ ４ ３ ２ １",
+    "+---------------------------+",
+  ];
   for (let y = 0; y < 9; y += 1) {
-    let row = "";
+    let row = "|";
     for (let x = 0; x < 9; x += 1) {
       const piece = board[y * 9 + x] ?? null;
-      if (piece === null) row += "・";
+      if (piece === null) row += " ・";
       else {
         const glyph = piece.promoted
           ? (SHOGI_PROMOTED_GLYPHS[piece.type] ?? SHOGI_GLYPHS[piece.type] ?? piece.type)
           : (SHOGI_GLYPHS[piece.type] ?? piece.type);
-        row += piece.sente ? glyph : `v${glyph}`;
+        row += piece.sente ? (glyph.length === 1 ? ` ${glyph}` : glyph) : `v${glyph}`;
       }
     }
-    rows.push(`${row}${"一二三四五六七八九"[y]}`);
+    rows.push(`${row}|${"一二三四五六七八九"[y]}`);
   }
+  rows.push("+---------------------------+");
+  rows.push(`先手の持駒：${handText(true)}`);
+  rows.push(`手数＝${moveNumber}`);
   return rows.join("\n");
 }
 
@@ -1106,4 +1217,288 @@ function shogiHash(
   }
   if (!senteToMove) hash ^= sideKey;
   return hashHex(hash);
+}
+
+/** Initial board and hands, decoded from the trusted initial SFEN. */
+function shogiInitialState(): { board: ShogiBoard; hands: Map<string, number> } {
+  const board: ShogiBoard = Array<ShogiPiece | null>(81).fill(null);
+  const ranks = SHOGI_INITIAL_SFEN.split(" ")[0]!.split("/");
+  for (let y = 0; y < 9; y += 1) {
+    let x = 0;
+    for (const ch of ranks[y]!) {
+      if (/[1-9]/.test(ch)) x += Number(ch);
+      else {
+        board[y * 9 + x] = {
+          type: ch.toUpperCase(),
+          promoted: false,
+          sente: ch === ch.toUpperCase(),
+        };
+        x += 1;
+      }
+    }
+  }
+  return { board, hands: new Map() };
+}
+
+const KANJI_DIGITS: Readonly<Record<string, number>> = {
+  一: 1,
+  二: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+};
+const KANJI_PIECES: Readonly<Record<string, string>> = {
+  歩: "P",
+  香: "L",
+  桂: "N",
+  銀: "S",
+  金: "G",
+  角: "B",
+  飛: "R",
+  玉: "K",
+  王: "K",
+};
+const KANJI_PROMOTED: Readonly<Record<string, string>> = {
+  と: "P",
+  馬: "B",
+  龍: "R",
+  竜: "R",
+};
+
+function normalizeKifuText(input: string): string {
+  return input
+    .replace(/[０-９]/g, (ch) => String(ch.charCodeAt(0) - 0xff10))
+    .replace(/[Ａ-Ｚａ-ｚ]/g, (ch) =>
+      String.fromCharCode(ch.charCodeAt(0) - (ch <= "Ｚ" ? 0xfee0 : 0xfee0)),
+    );
+}
+
+/** Splits kifu text into move tokens (USI or Japanese), dropping markers. */
+function kifuTokens(input: string): string[] {
+  return normalizeKifuText(input)
+    .replace(/([▲△☗☖])/g, " $1")
+    .split(/[\s,、]+/)
+    .map((token) => token.replace(/^[▲△☗☖]/, "").replace(/^\d+[.．:：]/, ""))
+    .filter(
+      (token) => token !== "" && !/^(投了|中断|千日手|持将棋|詰み|切れ負け|反則)/.test(token),
+    );
+}
+
+interface JapaneseMoveSpec {
+  readonly to: number | null; // null means 同 (same square as previous)
+  readonly pieceType: string;
+  readonly wasPromoted: boolean;
+  readonly promote: boolean | null;
+  readonly drop: boolean | null;
+  readonly fromHint: number | null;
+  readonly disambiguation: string;
+}
+
+function parseJapaneseMove(token: string): JapaneseMoveSpec | null {
+  let rest = token;
+  let fromHint: number | null = null;
+  const hint = rest.match(/\((\d)(\d)\)$/);
+  if (hint) {
+    fromHint = (Number(hint[2]) - 1) * 9 + (9 - Number(hint[1]));
+    rest = rest.slice(0, -4);
+  }
+  let to: number | null;
+  if (rest.startsWith("同")) {
+    to = null;
+    rest = rest.slice(1);
+  } else {
+    const dest = rest.match(/^([1-9])([一二三四五六七八九1-9])/);
+    if (!dest) return null;
+    const file = Number(dest[1]);
+    const rank = KANJI_DIGITS[dest[2]!] ?? Number(dest[2]);
+    to = (rank - 1) * 9 + (9 - file);
+    rest = rest.slice(dest[0].length);
+  }
+  let pieceType: string | undefined;
+  let wasPromoted = false;
+  const promotedMatch = rest.match(/^(成香|成桂|成銀)/);
+  if (promotedMatch) {
+    pieceType = { 成香: "L", 成桂: "N", 成銀: "S" }[promotedMatch[1] as "成香"];
+    wasPromoted = true;
+    rest = rest.slice(2);
+  } else if (rest[0] !== undefined && KANJI_PROMOTED[rest[0]]) {
+    pieceType = KANJI_PROMOTED[rest[0]];
+    wasPromoted = true;
+    rest = rest.slice(1);
+  } else if (rest[0] !== undefined && KANJI_PIECES[rest[0]]) {
+    pieceType = KANJI_PIECES[rest[0]];
+    rest = rest.slice(1);
+  }
+  if (pieceType === undefined) return null;
+  let promote: boolean | null = null;
+  let drop: boolean | null = null;
+  if (rest.includes("不成")) promote = false;
+  else if (rest.includes("成")) promote = true;
+  if (rest.includes("打")) drop = true;
+  const disambiguation = [...rest].filter((ch) => "右左直上引寄".includes(ch)).join("");
+  return { to, pieceType, wasPromoted, promote, drop, fromHint, disambiguation };
+}
+
+const shogiFileOf = (i: number): number => 9 - (i % 9);
+const shogiRankOf = (i: number): number => Math.floor(i / 9) + 1;
+
+function disambiguate(moves: ShogiMove[], spec: JapaneseMoveSpec, sente: boolean): ShogiMove[] {
+  let result = moves;
+  for (const ch of spec.disambiguation) {
+    const filtered = result.filter((move) => {
+      if (move.from === null) return false;
+      const fromFile = shogiFileOf(move.from);
+      const toFile = shogiFileOf(move.to);
+      const fromRank = shogiRankOf(move.from);
+      const toRank = shogiRankOf(move.to);
+      switch (ch) {
+        case "直":
+          return fromFile === toFile;
+        case "寄":
+          return fromRank === toRank;
+        case "上":
+          return sente ? fromRank > toRank : fromRank < toRank;
+        case "引":
+          return sente ? fromRank < toRank : fromRank > toRank;
+        case "右":
+          return sente ? fromFile < toFile : fromFile > toFile;
+        case "左":
+          return sente ? fromFile > toFile : fromFile < toFile;
+        default:
+          return true;
+      }
+    });
+    if (filtered.length > 0) result = filtered;
+  }
+  return result;
+}
+
+function parseShogiKifu(input: string): Result<ShogiData> {
+  const tokens = kifuTokens(input);
+  if (tokens.length === 0)
+    return err("Expected an SFEN, USI kifu (7g7f 3c3d), or Japanese kifu (▲７六歩 △３四歩).");
+  const isJapanese = tokens.some((token) => /[^ -~]/.test(token));
+  let { board, hands } = shogiInitialState();
+  let sente = true;
+  let previousTo: number | null = null;
+  const played: string[] = [];
+  for (const token of tokens) {
+    const legal = shogiLegalMoves(board, hands, sente, true);
+    let move: ShogiMove | undefined;
+    if (/^[1-9][a-i][1-9][a-i]\+?$/.test(token) || /^[PLNSGBR]\*[1-9][a-i]$/.test(token)) {
+      move = legal.find((candidate) => candidate.notation === token);
+    } else {
+      const spec = parseJapaneseMove(token);
+      if (spec === null) return err(`Cannot parse kifu move: ${token}`);
+      const to = spec.to ?? previousTo;
+      if (to === null) return err(`同 has no previous move: ${token}`);
+      let candidates = legal.filter(
+        (candidate) =>
+          candidate.to === to &&
+          candidate.pieceType === spec.pieceType &&
+          candidate.wasPromoted === spec.wasPromoted &&
+          (spec.promote === null || candidate.promote === spec.promote) &&
+          (spec.drop === null || candidate.drop === spec.drop) &&
+          (spec.fromHint === null || candidate.from === spec.fromHint),
+      );
+      // A bare piece name with no 打 still usually means a board move when
+      // both exist; prefer board moves, then disambiguation words.
+      if (spec.drop === null && candidates.some((c) => !c.drop))
+        candidates = candidates.filter((c) => !c.drop);
+      candidates = disambiguate(candidates, spec, sente);
+      if (candidates.length > 1)
+        return err(
+          `Ambiguous kifu move: ${token} (${candidates.map((c) => c.notation).join(", ")})`,
+        );
+      move = candidates[0];
+    }
+    if (move === undefined) return err(`Illegal kifu move: ${token}`);
+    board = move.board;
+    hands = move.hands;
+    previousTo = move.to;
+    played.push(move.notation);
+    sente = !sente;
+  }
+  const handCounts = handCountsFromMap(hands);
+  const sfen = normalizeSfen(board, sente ? "b" : "w", handCounts, String(played.length + 1));
+  const result = parseSfen(sfen);
+  if (!result.ok) return result;
+  return ok({
+    ...result.value,
+    inputKind: isJapanese ? "japanese-kifu" : "usi-kifu",
+    movesApplied: played.length,
+    kifu: played.join(" "),
+  });
+}
+
+function handCountsFromMap(
+  hands: ReadonlyMap<string, number>,
+): Map<string, { sente: number; gote: number }> {
+  const handCounts = new Map<string, { sente: number; gote: number }>();
+  for (const [key, count] of hands) {
+    if (count === 0) continue;
+    const piece = key[1]!;
+    const entry = handCounts.get(piece) ?? { sente: 0, gote: 0 };
+    if (key[0] === "b") entry.sente = count;
+    else entry.gote = count;
+    handCounts.set(piece, entry);
+  }
+  return handCounts;
+}
+
+/** Canonical FEN after a legal chess move (castling, en passant, clocks). */
+function chessSuccessorFen(
+  board: ChessBoard,
+  move: ChessMove,
+  side: string,
+  castling: string,
+  halfmove: string,
+  fullmove: string,
+): string {
+  const next = [...board];
+  const piece = next[move.from]!;
+  const captured = move.enPassantCapture ? next[move.to + (side === "w" ? 8 : -8)] : next[move.to];
+  next[move.from] = null;
+  if (move.enPassantCapture) next[move.to + (side === "w" ? 8 : -8)] = null;
+  next[move.to] =
+    move.promotion === undefined
+      ? piece
+      : side === "w"
+        ? move.promotion.toUpperCase()
+        : move.promotion;
+  if (move.castle !== undefined) {
+    const rookMoves: Record<string, readonly [number, number]> = {
+      K: [63, 61],
+      Q: [56, 59],
+      k: [7, 5],
+      q: [0, 3],
+    };
+    const [rookFrom, rookTo] = rookMoves[move.castle]!;
+    next[rookTo] = next[rookFrom] ?? null;
+    next[rookFrom] = null;
+  }
+  let rights = castling === "-" ? "" : castling;
+  if (piece === "K") rights = rights.replace("K", "").replace("Q", "");
+  if (piece === "k") rights = rights.replace("k", "").replace("q", "");
+  const rookHomes: Record<number, string> = { 63: "K", 56: "Q", 7: "k", 0: "q" };
+  for (const square of [move.from, move.to]) {
+    const right = rookHomes[square];
+    if (right !== undefined) rights = rights.replace(right, "");
+  }
+  const isDoublePush = piece.toLowerCase() === "p" && Math.abs(move.to - move.from) === 16;
+  const enPassant = isDoublePush ? chessSquare((move.from + move.to) / 2) : "-";
+  const half = piece.toLowerCase() === "p" || captured !== null ? 0 : Number(halfmove) + 1;
+  const full = side === "b" ? Number(fullmove) + 1 : Number(fullmove);
+  return normalizeFen(
+    next,
+    side === "w" ? "b" : "w",
+    rights === "" ? "-" : rights,
+    enPassant,
+    String(half),
+    String(full),
+  );
 }

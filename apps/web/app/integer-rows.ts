@@ -11,6 +11,8 @@ export type Described =
       canonicalQueryValue: string;
       rows: readonly Row[];
       swatch?: string;
+      /** Legal moves linking to the resulting position (chess/shogi). */
+      moveLinks?: readonly { readonly move: string; readonly canonical: string }[];
     }
   | { ok: false; error: string };
 
@@ -47,12 +49,14 @@ export function describeInteger(input: string): Described {
     [
       "Prime factors",
       d.primeFactors === null
-        ? "not computed within factorization budget"
+        ? "not computed: beyond the precomputed table (primes to 10^7, full factorization to 10^14) and the Pollard rho budget; general factorization at this size needs ECM / number-field-sieve class methods, not implemented in the browser"
         : d.primeFactors.length === 0
           ? "none"
           : d.primeFactors.map(({ prime, exponent }) => `${prime}^${exponent}`).join(" × "),
     ],
   ];
+  rows.push(["Factorization method", d.factorizationMethod]);
+  rows.push(["Primality method", d.primalityMethod]);
   if (d.primeGapBelow !== null) rows.push(["Prime gap below", d.primeGapBelow.toString()]);
   if (d.primeGapAbove !== null) rows.push(["Prime gap above", d.primeGapAbove.toString()]);
   if (d.twinPrimeIndex !== null) rows.push(["Twin prime pair index", String(d.twinPrimeIndex)]);
@@ -101,7 +105,7 @@ export function describeInteger(input: string): Described {
   return {
     ok: true,
     title: `Integer ${d.canonical}`,
-    interpretation: `integer ${d.canonical}`,
+    interpretation: d.canonical,
     documentTitle: factorizationTitle(d),
     canonicalQueryValue: d.canonical,
     rows,

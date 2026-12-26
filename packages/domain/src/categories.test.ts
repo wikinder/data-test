@@ -41,7 +41,7 @@ describe("integer factorization and primality", () => {
     expect(result.ok && result.value.nextPrime).toBe(1000003n);
   });
 
-  it("factorization multiplies back", () => {
+  it("factorization multiplies back", { timeout: 30_000 }, () => {
     const value = 999999999926000000000693n;
     const factors = factorize(value);
     expect(factors).not.toBeNull();

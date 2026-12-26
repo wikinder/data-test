@@ -95,11 +95,24 @@ export interface IntegerData {
   };
   /** Carmichael number: composite n with a^(n-1) = 1 mod n for all a coprime to n. */
   readonly isCarmichael: boolean;
+  /** How factorization was obtained; precomputation is the main path. */
+  readonly factorizationMethod: "precomputed" | "pollard-rho" | "not-computed";
+  /** How primality was decided; the precomputed table is the first path. */
+  readonly primalityMethod: "precomputed" | "deterministic" | "probable" | "trivial";
 }
 
 export const INTEGER_TWIN_LIMIT = 10_000_000;
 
 export const INTEGER_PRIME_PI_LIMIT = 10_000_000;
+
+/**
+ * Precomputation is the main path: a sieve table up to this limit decides
+ * primality instantly and trial division by its primes fully factors any
+ * integer up to 10^14. Beyond that, Pollard's rho takes over; still larger
+ * general factorization needs ECM / number-field-sieve class methods,
+ * which are not implemented in the browser and are reported as such.
+ */
+export const INTEGER_PRECOMPUTED_LIMIT = 10_000_000;
 
 const INTEGER_PATTERN = /^-?\d+$/;
 
@@ -113,7 +126,9 @@ export function parseInteger(input: string): Result<IntegerData> {
   }
   const value = BigInt(input);
   const absolute = value < 0n ? -value : value;
-  const factors = absolute < 2n ? [] : factorize(absolute);
+  const factorization =
+    absolute < 2n ? { factors: [], method: "precomputed" as const } : factorizeWithMethod(absolute);
+  const factors = factorization.factors;
   const primality = primalityOf(value, factors);
   const divisorCount = factors === null ? null : countDivisors(factors);
   const divisorSum = factors === null ? null : sumDivisors(factors);
@@ -177,6 +192,15 @@ export function parseInteger(input: string): Result<IntegerData> {
     multiplicativePersistence: persistenceOf(absolute, true),
     nearestSquare: nearestSquareOf(absolute),
     isCarmichael: isCarmichaelNumber(value, factors),
+    factorizationMethod: factors === null ? "not-computed" : factorization.method,
+    primalityMethod:
+      value < 2n
+        ? "trivial"
+        : value <= BigInt(INTEGER_PRECOMPUTED_LIMIT)
+          ? "precomputed"
+          : value < 1n << 64n
+            ? "deterministic"
+            : "probable",
   });
 }
 
@@ -366,15 +390,46 @@ function formatSignedBase(value: bigint, base: number): string {
   return value < 0n ? `-${body}` : body;
 }
 
-const SMALL_PRIMES: readonly bigint[] = (() => {
-  const limit = 1000;
-  const sieve = Array.from({ length: limit + 1 }, () => true);
-  sieve[0] = false;
-  sieve[1] = false;
+interface PrecomputedPrimes {
+  readonly isPrimeTable: Uint8Array;
+  readonly primes: readonly number[];
+}
+
+let precomputedCache: PrecomputedPrimes | null = null;
+
+/** Sieve table up to INTEGER_PRECOMPUTED_LIMIT, built once on first use. */
+function precomputedPrimes(): PrecomputedPrimes {
+  if (precomputedCache !== null) return precomputedCache;
+  const limit = INTEGER_PRECOMPUTED_LIMIT;
+  const isPrimeTable = new Uint8Array(limit + 1).fill(1);
+  isPrimeTable[0] = 0;
+  isPrimeTable[1] = 0;
   for (let i = 2; i * i <= limit; i += 1)
-    if (sieve[i]) for (let j = i * i; j <= limit; j += i) sieve[j] = false;
-  return sieve.flatMap((isPrime, i) => (isPrime ? [BigInt(i)] : []));
-})();
+    if (isPrimeTable[i] === 1) for (let j = i * i; j <= limit; j += i) isPrimeTable[j] = 0;
+  const primes: number[] = [];
+  for (let i = 2; i <= limit; i += 1) if (isPrimeTable[i] === 1) primes.push(i);
+  precomputedCache = { isPrimeTable, primes };
+  return precomputedCache;
+}
+
+const SMALL_PRIMES: readonly bigint[] = [
+  2n,
+  3n,
+  5n,
+  7n,
+  11n,
+  13n,
+  17n,
+  19n,
+  23n,
+  29n,
+  31n,
+  37n,
+  41n,
+  43n,
+  47n,
+  53n,
+];
 
 /**
  * Full factorization, or null when the Pollard rho budget is exhausted.
@@ -383,10 +438,18 @@ const SMALL_PRIMES: readonly bigint[] = (() => {
  * probable-prime test above it.
  */
 export function factorize(value: bigint): readonly { prime: bigint; exponent: number }[] | null {
-  if (value < 2n) return [];
+  return factorizeWithMethod(value).factors;
+}
+
+export function factorizeWithMethod(value: bigint): {
+  factors: readonly { prime: bigint; exponent: number }[] | null;
+  method: "precomputed" | "pollard-rho";
+} {
+  if (value < 2n) return { factors: [], method: "precomputed" };
   const budget = { remaining: INTEGER_FACTOR_BUDGET };
   const found: bigint[] = [];
-  if (!split(value, found, budget)) return null;
+  const state = { usedPollardRho: false };
+  if (!split(value, found, budget, state)) return { factors: null, method: "pollard-rho" };
   found.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const factors: { prime: bigint; exponent: number }[] = [];
   for (const prime of found) {
@@ -394,16 +457,41 @@ export function factorize(value: bigint): readonly { prime: bigint; exponent: nu
     if (last && last.prime === prime) last.exponent += 1;
     else factors.push({ prime, exponent: 1 });
   }
-  return factors;
+  return { factors, method: state.usedPollardRho ? "pollard-rho" : "precomputed" };
 }
 
-function split(value: bigint, found: bigint[], budget: { remaining: number }): boolean {
+function split(
+  value: bigint,
+  found: bigint[],
+  budget: { remaining: number },
+  state: { usedPollardRho: boolean },
+): boolean {
   let remaining = value;
-  for (const prime of SMALL_PRIMES) {
-    if (prime * prime > remaining) break;
-    while (remaining % prime === 0n) {
-      found.push(prime);
-      remaining /= prime;
+  // Main path: trial division by the precomputed prime table. This fully
+  // factors any remaining value up to INTEGER_PRECOMPUTED_LIMIT^2 = 10^14.
+  if (remaining <= BigInt(Number.MAX_SAFE_INTEGER)) {
+    // Fast number path: fully factors up to 10^14 by table trial division.
+    let rest = Number(remaining);
+    for (const primeNumber of precomputedPrimes().primes) {
+      if (primeNumber * primeNumber > rest) break;
+      while (rest % primeNumber === 0) {
+        found.push(BigInt(primeNumber));
+        rest /= primeNumber;
+      }
+      if (rest === 1) return true;
+    }
+    remaining = BigInt(rest);
+  } else {
+    // Beyond the table's full-factorization range, strip small factors
+    // from the table, then hand over to Pollard's rho.
+    for (const primeNumber of precomputedPrimes().primes) {
+      if (primeNumber > 100_000) break;
+      const prime = BigInt(primeNumber);
+      while (remaining % prime === 0n) {
+        found.push(prime);
+        remaining /= prime;
+      }
+      if (remaining === 1n) return true;
     }
   }
   if (remaining === 1n) return true;
@@ -411,9 +499,10 @@ function split(value: bigint, found: bigint[], budget: { remaining: number }): b
     found.push(remaining);
     return true;
   }
+  state.usedPollardRho = true;
   const divisor = pollardRho(remaining, budget);
   if (divisor === null) return false;
-  return split(divisor, found, budget) && split(remaining / divisor, found, budget);
+  return split(divisor, found, budget, state) && split(remaining / divisor, found, budget, state);
 }
 
 function gcd(a: bigint, b: bigint): bigint {
@@ -447,6 +536,8 @@ function modPow(base: bigint, exponent: bigint, modulus: bigint): bigint {
  */
 export function isPrimeDeterministic(value: bigint): boolean {
   if (value < 2n) return false;
+  if (value <= BigInt(INTEGER_PRECOMPUTED_LIMIT))
+    return precomputedPrimes().isPrimeTable[Number(value)] === 1;
   for (const prime of SMALL_PRIMES) {
     if (value === prime) return true;
     if (value % prime === 0n) return false;

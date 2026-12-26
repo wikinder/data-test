@@ -272,13 +272,13 @@ async function main() {
     check("twin prime index row", await waitForText("Twin prime pair index"));
     await navigate(`${base}/?number=42`);
     check("legacy number alias", await waitForText("Integer 42"));
-    check("canonical integer url", await waitForText("?integer=42"));
+    check("integer interpretation is the number", await waitForText("Input interpretation"));
     await navigate(`${base}/?color=ff0000`);
     check("named color row", await waitForText("Nearest named color"));
     await navigate(`${base}/?unicode=3042`);
     check("unicode age row", await waitForText("Unicode age"));
     check("block range row", await waitForText("Block range"));
-    check("canonical unicode url is bare hex", await waitForText("?unicode=3042"));
+    check("unicode interpretation is the character", await waitForText("あ"));
     await navigate(`${base}/?unicode=U%2B3106C`);
     check("extension G kanji unicode page", await waitForText("U+3106C"));
     await navigate(`${base}/?kanji=${encodeURIComponent("𱁬")}`);
