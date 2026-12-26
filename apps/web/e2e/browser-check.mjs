@@ -310,6 +310,17 @@ async function main() {
     );
     await navigate(`${base}/`);
     check("top page all inputs", await evaluate(`document.querySelectorAll("input").length === 8`));
+    check(
+      "readable shogi kifu examples",
+      await evaluate(
+        `document.body.innerText.includes("☗7六歩☖3四歩☗2二角成☖同銀") && document.body.innerText.includes("7g7f/3c3d/8h2b+/3a2b")`,
+      ),
+    );
+    await navigate(`${base}/?shogi=${encodeURIComponent("▲７六歩 △３四歩 ▲２二角成 △同銀")}`);
+    check(
+      "canonical kifu rows",
+      await waitForText("☗7六歩☖3四歩☗2二角成☖同銀"),
+    );
 
     // Keyboard: "/" focuses the first input; skip link exists.
     await navigate(`${base}/`);
