@@ -512,7 +512,7 @@ function orthodoxEasterEpochDays(year: number): number {
 }
 
 /** Epoch days (1970-01-01 = 0) of a date read in the Julian calendar. */
-function julianEpochDays(year: number, month: number, day: number): number {
+export function julianEpochDays(year: number, month: number, day: number): number {
   // Julian day number for a Julian-calendar date, minus JDN of 1970-01-01.
   const a = Math.floor((14 - month) / 12);
   const y = year + 4800 - a;
@@ -522,7 +522,7 @@ function julianEpochDays(year: number, month: number, day: number): number {
 }
 
 /** Inverse: Julian-calendar reading of an epoch day. */
-function julianCivilFromEpochDays(epochDays: number): {
+export function julianCivilFromEpochDays(epochDays: number): {
   year: number;
   month: number;
   day: number;

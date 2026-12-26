@@ -280,3 +280,47 @@ describe("integer classifications deepening", () => {
     expect(classesOf("5")).toContain("Chen prime");
   });
 });
+
+import * as fc from "fast-check";
+import { daysFromCivil, julianCivilFromEpochDays, julianEpochDays } from "./date";
+
+describe("property checks", () => {
+  it("zeckendorf summands add up and are non-consecutive", () => {
+    fc.assert(
+      fc.property(fc.bigInt({ min: 1n, max: 10n ** 18n }), (n) => {
+        const z = zeckendorfOf(n);
+        if (z === null) return false;
+        const sum = z.summands.reduce((a, b) => a + b, 0n);
+        return sum === n && !z.fibbinary.includes("11");
+      }),
+    );
+  });
+  it("sqrt continued fraction period ends with 2*a0", () => {
+    fc.assert(
+      fc.property(fc.bigInt({ min: 2n, max: 100000n }), (n) => {
+        const cf = sqrtContinuedFractionOf(n);
+        if (cf === null) return true;
+        return cf.period[cf.period.length - 1] === 2n * cf.a0;
+      }),
+    );
+  });
+  it("julian calendar round trip", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: -200000, max: 200000 }), (epochDays) => {
+        const civil = julianCivilFromEpochDays(epochDays);
+        return julianEpochDays(civil.year, civil.month, civil.day) === epochDays;
+      }),
+    );
+  });
+  it("easter is a Sunday in March or April", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1583, max: 3000 }), (year) => {
+        const r = parseDate(`${year}-06-15`);
+        if (!r.ok) return false;
+        const [y, m, d] = r.value.easterSunday.split("-").map(Number) as [number, number, number];
+        const weekday = (((daysFromCivil(y, m, d) + 4) % 7) + 7) % 7;
+        return weekday === 0 && (m === 3 || m === 4);
+      }),
+    );
+  });
+});
