@@ -421,6 +421,7 @@ function relatedLinks(
           { label: `next day ${shift(1)}`, value: shift(1) },
           { label: `one week later ${shift(7)}`, value: shift(7) },
           { label: `one year later ${shift(365)}`, value: shift(365) },
+          { label: `one year earlier ${shift(-365)}`, value: shift(-365) },
         ];
       }
       case "unicode": {
