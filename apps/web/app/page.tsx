@@ -421,6 +421,20 @@ const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]
       ],
     ],
     ["ISO week", ["ISO week date", "ISO weeks in year"]],
+    [
+      "Other calendars and serials",
+      [
+        "Nth weekday of month",
+        "Last such weekday of month",
+        "Easter Sunday (Western)",
+        "Orthodox Easter",
+        "Julian calendar date",
+        "Gregorian–Julian difference",
+        "Unix timestamp (00:00 UTC)",
+        "Excel serial (1900 system)",
+        "GPS week / day",
+      ],
+    ],
   ],
   color: [
     [
@@ -702,6 +716,18 @@ function describe(
           ["Rata Die", String(d.rataDie)],
           ["ISO weeks in year", String(d.isoWeeksInYear)],
           ["ISO week date", d.isoWeekDate],
+          ["Nth weekday of month", d.nthWeekdayOfMonth],
+          ["Last such weekday of month", String(d.isLastWeekdayOfMonth)],
+          ["Easter Sunday (Western)", d.easterSunday],
+          ["Orthodox Easter", d.orthodoxEaster],
+          ["Julian calendar date", d.julianCalendarDate],
+          ["Gregorian–Julian difference", `${d.gregorianJulianDifference} days`],
+          ["Unix timestamp (00:00 UTC)", String(d.unixTimestampMidnightUtc)],
+          [
+            "Excel serial (1900 system)",
+            d.excelSerial === null ? "before 1900" : String(d.excelSerial),
+          ],
+          ["GPS week / day", `${d.gpsWeek} / ${d.gpsDayOfWeek}`],
         ],
       };
     }

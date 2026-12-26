@@ -65,6 +65,24 @@ export interface DateData {
   readonly daysSince2000: number;
   /** Days since 0001-01-01 proleptic Gregorian, zero-based. */
   readonly daysSinceYearOne: number;
+  /** Western (Gregorian computus) Easter Sunday of this year, YYYY-MM-DD. */
+  readonly easterSunday: string;
+  /** Orthodox Easter of this year expressed as a Gregorian date. */
+  readonly orthodoxEaster: string;
+  /** e.g. "4th Saturday of December"; also whether it is the last such weekday. */
+  readonly nthWeekdayOfMonth: string;
+  readonly isLastWeekdayOfMonth: boolean;
+  /** Unix timestamp at 00:00 UTC on this date, seconds. */
+  readonly unixTimestampMidnightUtc: number;
+  /** Excel 1900-system serial (with the fictitious 1900-02-29); null before 1900. */
+  readonly excelSerial: number | null;
+  /** GPS week number and day of week (0 = Sunday); epoch 1980-01-06. */
+  readonly gpsWeek: number;
+  readonly gpsDayOfWeek: number;
+  /** The same day expressed in the Julian calendar, YYYY-MM-DD. */
+  readonly julianCalendarDate: string;
+  /** Gregorian minus Julian calendar reading, in days, on this date. */
+  readonly gregorianJulianDifference: number;
 }
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -204,6 +222,16 @@ export function parseDate(input: string): Result<DateData> {
     isoWeekDate: `${String(isoWeekYear).padStart(4, "0")}-W${String(isoWeek).padStart(2, "0")}-${isoWeekday}`,
     daysSince2000: epochDays - daysFromCivil(2000, 1, 1),
     daysSinceYearOne: epochDays - daysFromCivil(1, 1, 1),
+    easterSunday: formatCivil(civilFromDays(westernEasterEpochDays(year))),
+    orthodoxEaster: formatCivil(civilFromDays(orthodoxEasterEpochDays(year))),
+    nthWeekdayOfMonth: `${ordinal(Math.floor((day - 1) / 7) + 1)} ${WEEKDAYS[weekdayIndex]} of ${MONTH_NAMES[month - 1]}`,
+    isLastWeekdayOfMonth: day + 7 > monthLength,
+    unixTimestampMidnightUtc: epochDays * 86400,
+    excelSerial: excelSerialOf(epochDays, year, month, day),
+    gpsWeek: Math.floor((epochDays - daysFromCivil(1980, 1, 6)) / 7),
+    gpsDayOfWeek: mod(epochDays - daysFromCivil(1980, 1, 6), 7),
+    julianCalendarDate: formatCivil(julianCivilFromEpochDays(epochDays)),
+    gregorianJulianDifference: julianEpochDays(year, month, day) - epochDays,
   });
 }
 
@@ -413,4 +441,75 @@ export function civilFromIsoWeekDate(
   // Thursday of week 1 has ISO weekday 4; step to the requested weekday.
   const epochDays = firstThursday + (isoWeek - 1) * 7 + (isoWeekday - 4);
   return civilFromDays(epochDays);
+}
+
+function ordinal(n: number): string {
+  return n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
+}
+
+/** Anonymous Gregorian computus; returns Easter Sunday as epoch days. */
+export function westernEasterEpochDays(year: number): number {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = mod(19 * a + b - d - g + 15, 30);
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = mod(32 + 2 * e + 2 * i - h - k, 7);
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = mod(h + l - 7 * m + 114, 31) + 1;
+  return daysFromCivil(year, month, day);
+}
+
+/** Julian computus; returns Orthodox Easter as Gregorian epoch days. */
+export function orthodoxEasterEpochDays(year: number): number {
+  const a = year % 4;
+  const b = year % 7;
+  const c = year % 19;
+  const d = mod(19 * c + 15, 30);
+  const e = mod(2 * a + 4 * b - d + 34, 7);
+  const month = Math.floor((d + e + 114) / 31);
+  const day = mod(d + e + 114, 31) + 1;
+  return julianEpochDays(year, month, day);
+}
+
+/** Epoch days (1970-01-01 = 0) of a date read in the Julian calendar. */
+export function julianEpochDays(year: number, month: number, day: number): number {
+  // Julian day number for a Julian-calendar date, minus JDN of 1970-01-01.
+  const a = Math.floor((14 - month) / 12);
+  const y = year + 4800 - a;
+  const m = month + 12 * a - 3;
+  const jdn = day + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - 32083;
+  return jdn - 2440588;
+}
+
+/** Inverse: Julian-calendar reading of an epoch day. */
+export function julianCivilFromEpochDays(epochDays: number): {
+  year: number;
+  month: number;
+  day: number;
+} {
+  const jdn = epochDays + 2440588;
+  const c = jdn + 32082;
+  const d = Math.floor((4 * c + 3) / 1461);
+  const e = c - Math.floor((1461 * d) / 4);
+  const m = Math.floor((5 * e + 2) / 153);
+  const day = e - Math.floor((153 * m + 2) / 5) + 1;
+  const month = m + 3 - 12 * Math.floor(m / 10);
+  const year = d - 4800 + Math.floor(m / 10);
+  return { year, month, day };
+}
+
+/** Excel 1900 date system serial; includes the fictitious 1900-02-29. */
+function excelSerialOf(epochDays: number, year: number, month: number, day: number): number | null {
+  if (year < 1900) return null;
+  const base = daysFromCivil(1899, 12, 31);
+  const serial = epochDays - base;
+  // Excel counts a non-existent 1900-02-29, shifting 1900-03-01 onward by 1.
+  return year > 1900 || month > 2 ? serial + 1 : serial;
 }

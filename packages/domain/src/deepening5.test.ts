@@ -29,3 +29,31 @@ describe("integer deepening 5", () => {
     expect(p.ok && p.value.liouville).toBe(-1);
   });
 });
+
+import { parseDate } from "./date";
+
+describe("date deepening 5", () => {
+  it("Easter computus", () => {
+    const r = parseDate("2026-12-26");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.easterSunday).toBe("2026-04-05");
+    expect(r.value.orthodoxEaster).toBe("2026-04-12");
+    expect(r.value.nthWeekdayOfMonth).toBe("4th Saturday of December");
+    expect(r.value.isLastWeekdayOfMonth).toBe(true);
+    expect(r.value.julianCalendarDate).toBe("2026-12-13");
+    expect(r.value.gregorianJulianDifference).toBe(13);
+  });
+  it("serials", () => {
+    const r = parseDate("1970-01-01");
+    expect(r.ok && r.value.unixTimestampMidnightUtc).toBe(0);
+    expect(r.ok && r.value.excelSerial).toBe(25569);
+    const gps = parseDate("1980-01-06");
+    expect(gps.ok && gps.value.gpsWeek).toBe(0);
+    expect(gps.ok && gps.value.gpsDayOfWeek).toBe(0);
+    const old = parseDate("1899-12-31");
+    expect(old.ok && old.value.excelSerial).toBeNull();
+    const mar = parseDate("1900-03-01");
+    expect(mar.ok && mar.value.excelSerial).toBe(61);
+  });
+});
