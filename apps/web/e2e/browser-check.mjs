@@ -327,6 +327,11 @@ async function main() {
       ),
     );
     check("checking moves row", await waitForText("Checking moves"));
+    await navigate(`${base}/?date=2026-12-26`);
+    check("next friday 13th row", await waitForText("2027-08-13"));
+    check("zodiac sign row", await waitForText("Capricorn"));
+    await navigate(`${base}/?integer=10`);
+    check("factorial value row", await waitForText("3628800"));
     await navigate(`${base}/`);
     check("top page all inputs", await evaluate(`document.querySelectorAll("input").length === 8`));
     check(
