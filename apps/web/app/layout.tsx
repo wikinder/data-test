@@ -13,6 +13,14 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <html lang="en">
       <body>
+        {/* MathJax 4 with the Neo Euler font extension (mathjax-euler). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.MathJax={tex:{inlineMath:[['\\\\(','\\\\)']]},output:{fontExtensions:['mathjax-euler']},startup:{typeset:false}};",
+          }}
+        />
+        <script async src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" />
         <ServiceWorkerRegistration />
         {children}
       </body>

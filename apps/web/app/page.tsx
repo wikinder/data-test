@@ -310,6 +310,32 @@ function ResultPanel({ category, input }: { category: Category; input: string })
   useEffect(() => {
     if (result?.ok) document.title = `${result.documentTitle} | Data`;
   }, [result]);
+  useEffect(() => {
+    // Typeset TeX rows with MathJax (Euler font extension) once loaded;
+    // retry briefly because the CDN script loads asynchronously.
+    let cancelled = false;
+    let attempts = 0;
+    const typeset = () => {
+      if (cancelled) return;
+      const mathJax = (
+        window as unknown as {
+          MathJax?: { typesetPromise?: () => Promise<void>; startup?: { promise?: Promise<void> } };
+        }
+      ).MathJax;
+      if (mathJax?.typesetPromise) {
+        void (mathJax.startup?.promise ?? Promise.resolve())
+          .then(() => mathJax.typesetPromise?.())
+          .catch(() => undefined);
+      } else if (attempts < 50) {
+        attempts += 1;
+        setTimeout(typeset, 200);
+      }
+    };
+    typeset();
+    return () => {
+      cancelled = true;
+    };
+  }, [result]);
   if (result === null)
     return (
       <section aria-live="polite">
@@ -378,7 +404,13 @@ function ResultPanel({ category, input }: { category: Category; input: string })
               {pod.rows.map(([name, value]) => (
                 <tr key={name}>
                   <th scope="row">{name}</th>
-                  <td>{value.includes("\n") ? <pre>{value}</pre> : value}</td>
+                  <td>
+                    {value.includes("\n") ? (
+                      <pre>{value}</pre>
+                    ) : (
+                      (mathTexForRow(name, value) ?? value)
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -387,6 +419,25 @@ function ResultPanel({ category, input }: { category: Category; input: string })
       ))}
     </section>
   );
+}
+
+
+/** TeX rendering (MathJax, Euler font) for formula-like rows. */
+function mathTexForRow(name: string, value: string): string | null {
+  if (name === "Prime factorization" && /^[0-9^ ×]+$/.test(value)) {
+    const tex = value
+      .replace(/\^(\d+)/g, "^{$1}")
+      .replaceAll("×", "\\times");
+    return `\\(${tex}\\)`;
+  }
+  if (name.startsWith("Abundancy index")) {
+    const m = /^(\d+)\/(\d+)$/.exec(value);
+    if (m) return `\\(\\frac{${m[1]}}{${m[2]}}\\)`;
+  }
+  if (name === "Zeckendorf representation" && /^[0-9 +]+$/.test(value)) {
+    return `\\(${value.replaceAll("+", "+")}\\)`;
+  }
+  return null;
 }
 
 /** Neighbouring values as links, Wolfram Alpha "related" style. */
