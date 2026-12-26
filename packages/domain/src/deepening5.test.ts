@@ -147,3 +147,25 @@ describe("positions deepening 5", () => {
     expect(camp.ok && camp.value.handCountSente).toBe(2);
   });
 });
+
+import { englishNameOf, factorialNumberSystemOf } from "./integer";
+
+describe("integer deepening 6", () => {
+  it("english names", () => {
+    expect(englishNameOf(42n)).toBe("forty-two");
+    expect(englishNameOf(1111111111111111111n)).toBeNull();
+    expect(englishNameOf(1000001n)).toBe("one million one");
+    expect(englishNameOf(-7n)).toBe("negative seven");
+    expect(englishNameOf(0n)).toBe("zero");
+  });
+  it("factorial number system and aliquot", () => {
+    expect(factorialNumberSystemOf(463n)).toBe("341010");
+    expect(factorialNumberSystemOf(0n)).toBe("0");
+    const r = parseInteger("28");
+    expect(r.ok && r.value.aliquotSum).toBe(28n);
+    expect(r.ok && r.value.abundancyIndex).toBe("2");
+    const a = parseInteger("12");
+    expect(a.ok && a.value.abundancyIndex).toBe("7/3");
+    expect(a.ok && a.value.base36).toBe("C");
+  });
+});

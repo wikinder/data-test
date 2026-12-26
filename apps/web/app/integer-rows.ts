@@ -116,6 +116,11 @@ export function describeInteger(input: string): Described {
     rows.push(["Prime factors with multiplicity Ω(n)", String(d.totalPrimeFactors)]);
   if (d.liouville !== null) rows.push(["Liouville λ(n)", String(d.liouville)]);
   if (d.radical !== null) rows.push(["Radical rad(n)", d.radical.toString()]);
+  if (d.aliquotSum !== null) rows.push(["Aliquot sum s(n)", d.aliquotSum.toString()]);
+  if (d.abundancyIndex !== null) rows.push(["Abundancy index σ(n)/n", d.abundancyIndex]);
+  if (d.englishName !== null) rows.push(["English name", d.englishName]);
+  rows.push(["Base 36", d.base36]);
+  rows.push(["Factorial number system", d.factorialNumberSystem]);
   rows.push([
     "Divisors",
     d.divisors === null

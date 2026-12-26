@@ -116,6 +116,15 @@ export interface IntegerData {
   readonly liouville: number | null;
   /** Radical: product of distinct prime factors; null if not factored. */
   readonly radical: bigint | null;
+  /** Aliquot sum s(n) = sigma(n) - n; null if not factored or n <= 0. */
+  readonly aliquotSum: bigint | null;
+  /** Abundancy index sigma(n)/n as a reduced fraction; null if not factored. */
+  readonly abundancyIndex: string | null;
+  /** English name for |n| < 10^18, e.g. "forty-two"; null beyond. */
+  readonly englishName: string | null;
+  /** Base 36 and factorial number system representations of |n|. */
+  readonly base36: string;
+  readonly factorialNumberSystem: string;
 }
 
 export const INTEGER_TWIN_LIMIT = 10_000_000;
@@ -231,6 +240,11 @@ export function parseInteger(input: string): Result<IntegerData> {
           ? 1
           : -1,
     radical: factors === null ? null : factors.reduce((acc, f) => acc * f.prime, 1n),
+    aliquotSum: divisorSum === null || value <= 0n ? null : divisorSum - value,
+    abundancyIndex: divisorSum === null || value <= 0n ? null : reducedFraction(divisorSum, value),
+    englishName: englishNameOf(value),
+    base36: absolute.toString(36).toUpperCase(),
+    factorialNumberSystem: factorialNumberSystemOf(absolute),
   });
 }
 
@@ -1068,4 +1082,107 @@ export function sqrtContinuedFractionOf(value: bigint): IntegerData["sqrtContinu
     period.push(a);
   } while (a !== 2n * a0);
   return { a0, period };
+}
+
+function gcdBig(a: bigint, b: bigint): bigint {
+  let x = a < 0n ? -a : a;
+  let y = b < 0n ? -b : b;
+  while (y !== 0n) {
+    const t = x % y;
+    x = y;
+    y = t;
+  }
+  return x;
+}
+
+function reducedFraction(numerator: bigint, denominator: bigint): string {
+  const g = gcdBig(numerator, denominator);
+  const n = numerator / g;
+  const d = denominator / g;
+  return d === 1n ? `${n}` : `${n}/${d}`;
+}
+
+const ENGLISH_ONES = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+] as const;
+const ENGLISH_TENS = [
+  "",
+  "",
+  "twenty",
+  "thirty",
+  "forty",
+  "fifty",
+  "sixty",
+  "seventy",
+  "eighty",
+  "ninety",
+] as const;
+const ENGLISH_SCALES = ["", "thousand", "million", "billion", "trillion", "quadrillion"] as const;
+
+function englishBelowThousand(n: number): string {
+  const parts: string[] = [];
+  if (n >= 100) parts.push(`${ENGLISH_ONES[Math.floor(n / 100)]} hundred`);
+  const rest = n % 100;
+  if (rest >= 20) {
+    const tens = ENGLISH_TENS[Math.floor(rest / 10)]!;
+    parts.push(rest % 10 === 0 ? tens : `${tens}-${ENGLISH_ONES[rest % 10]}`);
+  } else if (rest > 0) {
+    parts.push(ENGLISH_ONES[rest]!);
+  }
+  return parts.join(" ");
+}
+
+/** English name (short scale, no "and") for |value| < 10^18. */
+export function englishNameOf(value: bigint): string | null {
+  const absolute = value < 0n ? -value : value;
+  if (absolute >= 10n ** 18n) return null;
+  if (absolute === 0n) return "zero";
+  const groups: string[] = [];
+  let rest = absolute;
+  let scale = 0;
+  while (rest > 0n) {
+    const group = Number(rest % 1000n);
+    if (group > 0) {
+      const name = englishBelowThousand(group);
+      groups.unshift(scale === 0 ? name : `${name} ${ENGLISH_SCALES[scale]}`);
+    }
+    rest /= 1000n;
+    scale += 1;
+  }
+  const joined = groups.join(" ");
+  return value < 0n ? `negative ${joined}` : joined;
+}
+
+/** Factorial number system digits (most significant first), e.g. 463 = 341010. */
+export function factorialNumberSystemOf(absolute: bigint): string {
+  if (absolute === 0n) return "0";
+  const digits: bigint[] = [];
+  let rest = absolute;
+  let radix = 1n;
+  while (rest > 0n) {
+    radix += 1n;
+    digits.push(rest % radix);
+    rest /= radix;
+  }
+  const ordered = digits.reverse();
+  return ordered.some((d) => d > 9n) ? ordered.join(",") : ordered.join("");
 }
