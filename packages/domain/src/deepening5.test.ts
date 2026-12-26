@@ -223,3 +223,19 @@ describe("top page shogi examples", () => {
     expect(jp.value.movesApplied).toBe(4);
   });
 });
+
+describe("date deepening 6", () => {
+  it("zodiac, moon, other calendars", () => {
+    const r = parseDate("2026-12-26");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.zodiacAnimal).toBe("Horse (午)");
+    expect(r.value.isFriday13th).toBe(false);
+    expect(r.value.moonAgeApprox).toBeGreaterThanOrEqual(0);
+    expect(r.value.moonAgeApprox).toBeLessThan(29.54);
+    expect(r.value.otherCalendars.islamic).toContain("1448");
+    expect(r.value.otherCalendars.hebrew).toContain("5787");
+    const f13 = parseDate("2026-11-13");
+    expect(f13.ok && f13.value.isFriday13th).toBe(true);
+  });
+});

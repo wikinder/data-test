@@ -794,6 +794,17 @@ function describe(
             d.excelSerial === null ? "before 1900" : String(d.excelSerial),
           ],
           ["GPS week / day", `${d.gpsWeek} / ${d.gpsDayOfWeek}`],
+          ["Zodiac animal", d.zodiacAnimal],
+          ["Friday the 13th", String(d.isFriday13th)],
+          ["Moon age (approx)", `${d.moonAgeApprox.toFixed(1)} days`],
+          ["Moon illumination (approx)", `${(d.moonIlluminationApprox * 100).toFixed(1)}%`],
+          ["Islamic calendar", d.otherCalendars.islamic ?? "out of range"],
+          ["Hebrew calendar", d.otherCalendars.hebrew ?? "out of range"],
+          ["Persian calendar", d.otherCalendars.persian ?? "out of range"],
+          ["Buddhist calendar", d.otherCalendars.buddhist ?? "out of range"],
+          ["Indian national calendar", d.otherCalendars.indian ?? "out of range"],
+          ["Coptic calendar", d.otherCalendars.coptic ?? "out of range"],
+          ["Ethiopic calendar", d.otherCalendars.ethiopic ?? "out of range"],
         ],
       };
     }

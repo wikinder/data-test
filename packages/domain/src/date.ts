@@ -83,6 +83,25 @@ export interface DateData {
   readonly julianCalendarDate: string;
   /** Gregorian minus Julian calendar reading, in days, on this date. */
   readonly gregorianJulianDifference: number;
+  /** Chinese zodiac animal of the sexagenary year (Jan 1 year boundary here). */
+  readonly zodiacAnimal: string;
+  readonly isFriday13th: boolean;
+  /**
+   * Approximate moon age in days and illuminated fraction, from the mean
+   * synodic month anchored at the 2000-01-06 new moon. Approximation only.
+   */
+  readonly moonAgeApprox: number;
+  readonly moonIlluminationApprox: number;
+  /** The date in other calendars via Intl; null out of Intl range. */
+  readonly otherCalendars: {
+    readonly islamic: string | null;
+    readonly hebrew: string | null;
+    readonly persian: string | null;
+    readonly buddhist: string | null;
+    readonly indian: string | null;
+    readonly coptic: string | null;
+    readonly ethiopic: string | null;
+  };
 }
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -232,6 +251,20 @@ export function parseDate(input: string): Result<DateData> {
     gpsDayOfWeek: mod(epochDays - daysFromCivil(1980, 1, 6), 7),
     julianCalendarDate: formatCivil(julianCivilFromEpochDays(epochDays)),
     gregorianJulianDifference: julianEpochDays(year, month, day) - epochDays,
+    zodiacAnimal: ZODIAC_ANIMALS[mod(year - 4, 12)]!,
+    isFriday13th: weekdayIndex === 5 && day === 13,
+    moonAgeApprox: moonAgeApprox(epochDays),
+    moonIlluminationApprox:
+      (1 - Math.cos((2 * Math.PI * moonAgeApprox(epochDays)) / 29.530588853)) / 2,
+    otherCalendars: {
+      islamic: intlCalendar(year, month, day, "islamic"),
+      hebrew: intlCalendar(year, month, day, "hebrew"),
+      persian: intlCalendar(year, month, day, "persian"),
+      buddhist: intlCalendar(year, month, day, "buddhist"),
+      indian: intlCalendar(year, month, day, "indian"),
+      coptic: intlCalendar(year, month, day, "coptic"),
+      ethiopic: intlCalendar(year, month, day, "ethiopic"),
+    },
   });
 }
 
@@ -512,4 +545,30 @@ function excelSerialOf(epochDays: number, year: number, month: number): number |
   const serial = epochDays - base;
   // Excel counts a non-existent 1900-02-29, shifting 1900-03-01 onward by 1.
   return year > 1900 || month > 2 ? serial + 1 : serial;
+}
+
+const ZODIAC_ANIMALS = [
+  "Rat (子)",
+  "Ox (丑)",
+  "Tiger (寅)",
+  "Rabbit (卯)",
+  "Dragon (辰)",
+  "Snake (巳)",
+  "Horse (午)",
+  "Goat (未)",
+  "Monkey (申)",
+  "Rooster (酉)",
+  "Dog (戌)",
+  "Pig (亥)",
+] as const;
+
+/** Mean moon age: synodic month 29.530588853 d from 2000-01-06 new moon. */
+function moonAgeApprox(epochDays: number): number {
+  const synodic = 29.530588853;
+  const since = epochDays - daysFromCivil(2000, 1, 6);
+  return ((since % synodic) + synodic) % synodic;
+}
+
+function intlCalendar(year: number, month: number, day: number, calendar: string): string | null {
+  return intlDate(year, month, day, `en-u-ca-${calendar}`, { dateStyle: "long" });
 }
