@@ -106,8 +106,18 @@ export interface ShogiData {
   readonly inputKind: "sfen" | "usi-kifu" | "japanese-kifu";
   /** Moves applied from the initial position (0 for SFEN input). */
   readonly movesApplied: number;
-  /** Canonical halfwidth kifu (USI moves) when given as kifu, else null. */
+  /**
+   * Canonical USI kifu when given as kifu, else null. Moves are joined
+   * with "/" (usable unescaped in a URL query; promotion "+" lengthens a
+   * move, so a separator is needed for readability).
+   */
   readonly kifu: string | null;
+  /**
+   * Canonical Japanese kifu when given as kifu, else null: no separator,
+   * halfwidth file digits, ☗ (U+2617) / ☖ (U+2616) before each move,
+   * e.g. ☗7六歩☖3四歩☗2二角成☖同銀. The side markers delimit moves.
+   */
+  readonly kifuJapanese: string | null;
   /** Squares attacked by each side (drops not counted). */
   readonly attackedSquaresSente: number;
   readonly attackedSquaresGote: number;
@@ -640,8 +650,19 @@ const SHOGI_INITIAL_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSG
  */
 export function parseShogi(input: string): Result<ShogiData> {
   const trimmed = input.trim();
+  // USI kifu also uses "/" between moves in canonical form; it is told
+  // apart from SFEN because every slash-separated token is a USI move,
+  // while an SFEN has space-separated fields (turn, hands, move number).
+  if (isUsiKifuText(trimmed)) return parseShogiKifu(trimmed);
   if (trimmed.includes("/")) return parseSfen(trimmed);
   return parseShogiKifu(trimmed);
+}
+
+const USI_MOVE_PATTERN = /^(?:[1-9][a-i][1-9][a-i]\+?|[PLNSGBR]\*[1-9][a-i])$/;
+
+function isUsiKifuText(input: string): boolean {
+  const tokens = input.split(/[\s/_]+/).filter((token) => token !== "");
+  return tokens.length > 0 && tokens.every((token) => USI_MOVE_PATTERN.test(token));
 }
 
 function parseSfen(input: string): Result<ShogiData> {
@@ -794,6 +815,7 @@ function parseSfen(input: string): Result<ShogiData> {
     inputKind: "sfen",
     movesApplied: 0,
     kifu: null,
+    kifuJapanese: null,
     attackedSquaresSente: shogiAttackedCount(board, true),
     attackedSquaresGote: shogiAttackedCount(board, false),
     declarationPointsSente: shogiDeclarationPoints(board, handCounts, true),
@@ -1372,13 +1394,27 @@ function normalizeKifuText(input: string): string {
 
 /** Splits kifu text into move tokens (USI or Japanese), dropping markers. */
 function kifuTokens(input: string): string[] {
-  return normalizeKifuText(input)
+  const spaced = normalizeKifuText(input)
     .replace(/([▲△☗☖])/g, " $1")
-    .split(/[\s,、]+/)
-    .map((token) => token.replace(/^[▲△☗☖]/, "").replace(/^\d+[.．:：]/, ""))
-    .filter(
-      (token) => token !== "" && !/^(投了|中断|千日手|持将棋|詰み|切れ負け|反則)/.test(token),
+    // Markerless Japanese concatenation: a new move starts at a file digit
+    // or 同 right after a piece/suffix character.
+    .replace(
+      /(?<=[歩香桂銀金角飛玉王と馬龍竜成打右左直上引寄])(?=[1-9][一二三四五六七八九]|同[歩香桂銀金角飛玉王と馬龍竜])/g,
+      " ",
     );
+  const tokens: string[] = [];
+  for (const raw of spaced.split(/[\s,、/_]+/)) {
+    const token = raw.replace(/^[▲△☗☖]/, "").replace(/^\d+[.．:：]/, "");
+    if (token === "" || /^(投了|中断|千日手|持将棋|詰み|切れ負け|反則)/.test(token)) continue;
+    // Concatenated USI without separators is unambiguous (fixed move
+    // shapes), so accept and split it too.
+    if (/^(?:[1-9][a-i][1-9][a-i]\+?|[PLNSGBR]\*[1-9][a-i])+$/.test(token) && token.length > 5) {
+      tokens.push(...token.match(/[1-9][a-i][1-9][a-i]\+?|[PLNSGBR]\*[1-9][a-i]/g)!);
+    } else {
+      tokens.push(token);
+    }
+  }
+  return tokens;
 }
 
 interface JapaneseMoveSpec {
@@ -1473,12 +1509,13 @@ function disambiguate(moves: ShogiMove[], spec: JapaneseMoveSpec, sente: boolean
 function parseShogiKifu(input: string): Result<ShogiData> {
   const tokens = kifuTokens(input);
   if (tokens.length === 0)
-    return err("Expected an SFEN, USI kifu (7g7f 3c3d), or Japanese kifu (▲７六歩 △３四歩).");
+    return err("Expected an SFEN, USI kifu (7g7f/3c3d), or Japanese kifu (☗7六歩☖3四歩).");
   const isJapanese = tokens.some((token) => /[^ -~]/.test(token));
   let { board, hands } = shogiInitialState();
   let sente = true;
   let previousTo: number | null = null;
   const played: string[] = [];
+  const playedMoves: { move: ShogiMove; sente: boolean; previousTo: number | null }[] = [];
   for (const token of tokens) {
     const legal = shogiLegalMoves(board, hands, sente, true);
     let move: ShogiMove | undefined;
@@ -1510,6 +1547,7 @@ function parseShogiKifu(input: string): Result<ShogiData> {
       move = candidates[0];
     }
     if (move === undefined) return err(`Illegal kifu move: ${token}`);
+    playedMoves.push({ move, sente, previousTo });
     board = move.board;
     hands = move.hands;
     previousTo = move.to;
@@ -1524,7 +1562,19 @@ function parseShogiKifu(input: string): Result<ShogiData> {
     ...result.value,
     inputKind: isJapanese ? "japanese-kifu" : "usi-kifu",
     movesApplied: played.length,
-    kifu: played.join(" "),
+    kifu: played.join("/"),
+    kifuJapanese: playedMoves
+      .map(({ move, sente: moveSente, previousTo: prev }) => {
+        const marker = moveSente ? "\u2617" : "\u2616";
+        if (prev !== null && move.to === prev && !move.drop) {
+          const glyph = move.wasPromoted
+            ? (SHOGI_PROMOTED_GLYPHS[move.pieceType] ?? SHOGI_GLYPHS[move.pieceType]!)
+            : SHOGI_GLYPHS[move.pieceType]!;
+          return `${marker}同${glyph}${move.promote ? "成" : ""}`;
+        }
+        return `${marker}${shogiJapaneseNotation(move)}`;
+      })
+      .join(""),
   });
 }
 
@@ -1598,7 +1648,7 @@ function chessSuccessorFen(
 
 /** Japanese notation for a legal move: destination, piece, 成/打 suffix. */
 function shogiJapaneseNotation(move: ShogiMove): string {
-  const file = "９８７６５４３２１"[move.to % 9]!;
+  const file = "987654321"[move.to % 9]!;
   const rank = "一二三四五六七八九"[Math.floor(move.to / 9)]!;
   const glyph = move.wasPromoted
     ? (SHOGI_PROMOTED_GLYPHS[move.pieceType] ?? SHOGI_GLYPHS[move.pieceType]!)

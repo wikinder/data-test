@@ -36,7 +36,7 @@ describe("shogi kifu input", () => {
     if (!r.ok) return;
     expect(r.value.inputKind).toBe("usi-kifu");
     expect(r.value.movesApplied).toBe(3);
-    expect(r.value.kifu).toBe("7g7f 3c3d 2g2f");
+    expect(r.value.kifu).toBe("7g7f/3c3d/2g2f");
     expect(r.value.sideToMove).toBe("gote");
     expect(r.value.moveNumber).toBe(4);
   });
@@ -45,7 +45,7 @@ describe("shogi kifu input", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.value.inputKind).toBe("japanese-kifu");
-    expect(r.value.kifu).toBe("7g7f 3c3d 2g2f");
+    expect(r.value.kifu).toBe("7g7f/3c3d/2g2f");
     const usi = parseShogi("7g7f 3c3d 2g2f");
     expect(usi.ok && r.value.canonical).toBe(usi.ok ? usi.value.canonical : "");
   });
@@ -55,7 +55,7 @@ describe("shogi kifu input", () => {
     const r = parseShogi("▲７六歩 △３四歩 ▲２二角成 △同銀");
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.value.kifu).toBe("7g7f 3c3d 8h2b+ 3a2b");
+    expect(r.value.kifu).toBe("7g7f/3c3d/8h2b+/3a2b");
     expect(r.value.hands).toContain("B");
   });
   it("rejects illegal and ambiguous kifu", () => {

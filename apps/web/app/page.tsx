@@ -44,7 +44,8 @@ const FORMS: readonly { category: Category; label: string; placeholder: string }
   {
     category: "shogi",
     label: "Shogi position (SFEN / kifu)",
-    placeholder: "▲７六歩 △３四歩 ▲２二角成 △同銀",
+    placeholder:
+      "\u26177\u516D\u6B69\u26163\u56DB\u6B69\u26172\u4E8C\u89D2\u6210\u2616\u540C\u9280",
   },
 ];
 
@@ -66,15 +67,14 @@ const EXAMPLES: readonly { label: string; category: Category; value: string }[] 
   },
   {
     label:
-      "Shogi kifu from the initial position (Japanese): \u25B2\uFF17\u516D\u6B69 \u25B3\uFF13\u56DB\u6B69 \u25B2\uFF12\u4E8C\u89D2\u6210 \u25B3\u540C\u9280",
+      "Shogi kifu from the initial position (Japanese): \u26177\u516D\u6B69\u26163\u56DB\u6B69\u26172\u4E8C\u89D2\u6210\u2616\u540C\u9280",
     category: "shogi",
-    value:
-      "\u25B2\uFF17\u516D\u6B69 \u25B3\uFF13\u56DB\u6B69 \u25B2\uFF12\u4E8C\u89D2\u6210 \u25B3\u540C\u9280",
+    value: "\u26177\u516D\u6B69\u26163\u56DB\u6B69\u26172\u4E8C\u89D2\u6210\u2616\u540C\u9280",
   },
   {
-    label: "Shogi kifu from the initial position (USI): 7g7f 3c3d 8h2b+ 3a2b",
+    label: "Shogi kifu from the initial position (USI): 7g7f/3c3d/8h2b+/3a2b",
     category: "shogi",
-    value: "7g7f 3c3d 8h2b+ 3a2b",
+    value: "7g7f/3c3d/8h2b+/3a2b",
   },
   {
     label: "Shogi position: initial position (SFEN)",
@@ -1020,7 +1020,11 @@ function describe(
           ["Input kind", d.inputKind],
           ...(d.kifu === null
             ? []
-            : [["Moves applied", String(d.movesApplied)] as Row, ["Kifu (USI)", d.kifu] as Row]),
+            : [
+                ["Moves applied", String(d.movesApplied)] as Row,
+                ["Kifu (USI)", d.kifu] as Row,
+                ...(d.kifuJapanese === null ? [] : [["Kifu (Japanese)", d.kifuJapanese] as Row]),
+              ]),
           ["Side to move", d.sideToMove],
           ["Status", d.status],
           ["Legal moves", String(d.legalMoveCount)],
