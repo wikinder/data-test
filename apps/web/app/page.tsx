@@ -936,6 +936,7 @@ function describe(
           ["Century", String(d.century)],
           ["Month", d.monthName],
           ["Leap year", String(d.isLeapYear)],
+          ["Leap day", String(d.isLeapDay)],
           ["Day of year", `${d.dayOfYear} / ${d.daysInYear}`],
           ["Ordinal date", d.ordinalDate],
           ["Days in month", String(d.daysInMonth)],

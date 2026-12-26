@@ -8,6 +8,7 @@ export interface DateData {
   readonly weekday: string;
   readonly weekdayIndex: number;
   readonly isLeapYear: boolean;
+  readonly isLeapDay: boolean;
   readonly dayOfYear: number;
   readonly daysInMonth: number;
   readonly daysInYear: number;
@@ -209,6 +210,7 @@ export function parseDate(input: string): Result<DateData> {
     weekday: WEEKDAYS[weekdayIndex] ?? "Unknown",
     weekdayIndex,
     isLeapYear: leap,
+    isLeapDay: month === 2 && day === 29,
     dayOfYear,
     daysInMonth: monthLength,
     daysInYear: leap ? 366 : 365,
