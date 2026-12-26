@@ -794,6 +794,19 @@ function classificationsOf(
   if (isLeyland(absolute)) names.push("Leyland");
   if (isVampire(absolute)) names.push("vampire");
   if (isAutomorphic(absolute)) names.push("automorphic");
+  if (isDudeney(absolute)) names.push("Dudeney");
+  if (value > 0n && isMoran(value)) names.push("Moran");
+  if (factors !== null && value > 1n) {
+    const kind = digitEconomy(value, factors);
+    if (kind !== null) names.push(kind);
+  }
+  if (primality === "prime" || primality === "probable-prime") {
+    if (text.length > 1 && text === [...text].toReversed().join(""))
+      names.push("palindromic prime");
+    const reversed = BigInt([...text].toReversed().join(""));
+    if (reversed !== value && isPrimeForSearch(reversed)) names.push("emirp");
+    if (isCircularPrime(text)) names.push("circular prime");
+  }
   if (value > 0n) {
     const popcount = [...value.toString(2)].filter((bit) => bit === "1").length;
     names.push(popcount % 2 === 0 ? "evil" : "odious");
@@ -1353,4 +1366,46 @@ function isAutomorphic(value: bigint): boolean {
   if (value === 0n) return false;
   const digits = value.toString().length;
   return (value * value) % 10n ** BigInt(digits) === value;
+}
+
+/** Cube whose digit sum is its cube root (512 = 8^3, 5+1+2 = 8). */
+function isDudeney(value: bigint): boolean {
+  if (value <= 1n) return false;
+  const root = integerCubeRoot(value);
+  return root ** 3n === value && BigInt(digitSum(value)) === root;
+}
+
+/** Harshad number whose quotient n / digitSum(n) is prime. */
+function isMoran(value: bigint): boolean {
+  const sum = BigInt(digitSum(value));
+  return sum > 0n && value % sum === 0n && isPrimeForSearch(value / sum);
+}
+
+/**
+ * Economical/frugal/extravagant: compare the digit count of n with the
+ * digit count of its prime factorization (exponents > 1 written out).
+ */
+function digitEconomy(
+  value: bigint,
+  factors: readonly { prime: bigint; exponent: number }[],
+): string | null {
+  let factorizationDigits = 0;
+  for (const f of factors) {
+    factorizationDigits += f.prime.toString().length;
+    if (f.exponent > 1) factorizationDigits += String(f.exponent).length;
+  }
+  const digits = value.toString().length;
+  if (factorizationDigits < digits) return "frugal";
+  if (factorizationDigits === digits) return "economical";
+  return "extravagant";
+}
+
+/** Every rotation of the decimal digits is prime. */
+function isCircularPrime(text: string): boolean {
+  if (text.length < 2 || text.length > 19) return false;
+  for (let i = 1; i < text.length; i++) {
+    const rotated = text.slice(i) + text.slice(0, i);
+    if (!isPrimeForSearch(BigInt(rotated))) return false;
+  }
+  return true;
 }
