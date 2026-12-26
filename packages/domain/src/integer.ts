@@ -560,7 +560,7 @@ function gcd(a: bigint, b: bigint): bigint {
   return x;
 }
 
-function modPowBig(base: bigint, exponent: bigint, modulus: bigint): bigint {
+function modPow(base: bigint, exponent: bigint, modulus: bigint): bigint {
   let result = 1n;
   let factor = base % modulus;
   let power = exponent;
@@ -1212,7 +1212,7 @@ function isChenPrime(value: bigint): boolean {
 
 function isWieferichPrime(value: bigint): boolean {
   if (value < 3n || value > 10_000_000n) return false;
-  return modPowBig(2n, value - 1n, value * value) === 1n;
+  return modPow(2n, value - 1n, value * value) === 1n;
 }
 
 function isWilsonPrime(value: bigint): boolean {
