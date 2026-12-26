@@ -1133,7 +1133,8 @@ function describe(
       return {
         ok: true,
         title: `Unicode ${d.character} ${d.canonical}`,
-        interpretation: d.character,
+        interpretation:
+          nameOf(d.codePoint) === null ? d.character : `${d.character} ${nameOf(d.codePoint)}`,
         documentTitle: `${d.character} ${d.canonical}`,
         canonicalQueryValue: d.queryValue,
         rows: unicodeRows(d, nameOf, classesOf),
