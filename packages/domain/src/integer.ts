@@ -764,6 +764,9 @@ function classificationsOf(
     if (sigma % value === 0n && sigma / value >= 3n)
       names.push(`multiply perfect (k=${sigma / value})`);
     if (isSuperperfect(value, sigma)) names.push("superperfect");
+    const largestPrimeFactor = factors[factors.length - 1]?.prime ?? 0n;
+    if (largestPrimeFactor <= 5n) names.push("regular (5-smooth)");
+    else if (largestPrimeFactor <= 7n) names.push("humble (7-smooth)");
     else if (sigma > 2n * value) names.push("abundant");
     else names.push("deficient");
     if (amicablePartner !== null) names.push(`amicable (with ${amicablePartner})`);

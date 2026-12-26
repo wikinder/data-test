@@ -484,3 +484,11 @@ describe("unicode printable", () => {
     expect(nul.ok && nul.value.isPrintable).toBe(false);
   });
 });
+
+describe("smooth classifications", () => {
+  it("regular and humble", () => {
+    expect(classificationsOfInput("60")).toContain("regular (5-smooth)");
+    expect(classificationsOfInput("42")).toContain("humble (7-smooth)");
+    expect(classificationsOfInput("11")).not.toContain("humble (7-smooth)");
+  });
+});
