@@ -1183,6 +1183,7 @@ export function factorialNumberSystemOf(absolute: bigint): string {
     digits.push(rest % radix);
     rest /= radix;
   }
-  const ordered = digits.reverse();
+  // Include the 0! place (always 0), as in 463 = 341010 in factorial base.
+  const ordered = [...digits.reverse(), 0n];
   return ordered.some((d) => d > 9n) ? ordered.join(",") : ordered.join("");
 }
