@@ -81,6 +81,20 @@ export interface IntegerData {
   readonly hexadecimalDigits: number;
   /** Sum of hexadecimal digits of the absolute value. */
   readonly hexadecimalDigitSum: number;
+  /** Roman numeral for 1..3999, else null. */
+  readonly romanNumeral: string | null;
+  /** Steps of repeated digit-sum until one digit remains. */
+  readonly additivePersistence: number;
+  /** Steps of repeated digit-product until one digit remains. */
+  readonly multiplicativePersistence: number;
+  /** Nearest perfect square to the absolute value, with signed difference. */
+  readonly nearestSquare: {
+    readonly root: bigint;
+    readonly square: bigint;
+    readonly difference: bigint;
+  };
+  /** Carmichael number: composite n with a^(n-1) = 1 mod n for all a coprime to n. */
+  readonly isCarmichael: boolean;
 }
 
 export const INTEGER_TWIN_LIMIT = 10_000_000;
@@ -158,6 +172,11 @@ export function parseInteger(input: string): Result<IntegerData> {
       (acc, ch) => acc + Number.parseInt(ch, 16),
       0,
     ),
+    romanNumeral: romanNumeralOf(value),
+    additivePersistence: persistenceOf(absolute, false),
+    multiplicativePersistence: persistenceOf(absolute, true),
+    nearestSquare: nearestSquareOf(absolute),
+    isCarmichael: isCarmichaelNumber(value, factors),
   });
 }
 
@@ -602,6 +621,7 @@ function classificationsOf(
     names.push("Harshad");
   if (isNarcissistic(absolute)) names.push("narcissistic");
   if (value > 0n && isHappy(value)) names.push("happy");
+  if (isCarmichaelNumber(value, factors)) names.push("Carmichael");
   if (isKaprekar(absolute)) names.push("Kaprekar");
   if (value > 0n) {
     const popcount = [...value.toString(2)].filter((bit) => bit === "1").length;
@@ -822,4 +842,67 @@ export function twinPrimeIndexOf(value: bigint): number | null {
   let index = 0;
   for (let p = 3; p <= lower; p += 2) if (isPrime(p) && isPrime(p + 2)) index += 1;
   return index;
+}
+
+const ROMAN_TABLE: readonly (readonly [number, string])[] = [
+  [1000, "M"],
+  [900, "CM"],
+  [500, "D"],
+  [400, "CD"],
+  [100, "C"],
+  [90, "XC"],
+  [50, "L"],
+  [40, "XL"],
+  [10, "X"],
+  [9, "IX"],
+  [5, "V"],
+  [4, "IV"],
+  [1, "I"],
+];
+
+export function romanNumeralOf(value: bigint): string | null {
+  if (value < 1n || value > 3999n) return null;
+  let rest = Number(value);
+  let out = "";
+  for (const [amount, glyph] of ROMAN_TABLE) {
+    while (rest >= amount) {
+      out += glyph;
+      rest -= amount;
+    }
+  }
+  return out;
+}
+
+export function persistenceOf(absolute: bigint, multiplicative: boolean): number {
+  let text = absolute.toString();
+  let steps = 0;
+  while (text.length > 1) {
+    const digits = [...text].map(Number);
+    const next = multiplicative
+      ? digits.reduce((a, d) => a * d, 1)
+      : digits.reduce((a, d) => a + d, 0);
+    text = String(next);
+    steps += 1;
+  }
+  return steps;
+}
+
+export function nearestSquareOf(absolute: bigint): IntegerData["nearestSquare"] {
+  const root = integerSquareRoot(absolute);
+  const lower = root * root;
+  const upperRoot = root + 1n;
+  const upper = upperRoot * upperRoot;
+  return absolute - lower <= upper - absolute
+    ? { root, square: lower, difference: absolute - lower }
+    : { root: upperRoot, square: upper, difference: absolute - upper };
+}
+
+/** Korselt's criterion: squarefree, and p - 1 divides n - 1 for each prime p | n. */
+function isCarmichaelNumber(
+  value: bigint,
+  factors: readonly { prime: bigint; exponent: number }[] | null,
+): boolean {
+  if (value < 2n || factors === null || factors.length < 3) return false;
+  if (factors.some((f) => f.exponent !== 1)) return false;
+  return factors.every((f) => (value - 1n) % (f.prime - 1n) === 0n);
 }

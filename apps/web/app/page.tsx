@@ -346,6 +346,10 @@ const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]
         "Decimal digits",
         "Digit sum",
         "Digital root",
+        "Roman numeral",
+        "Additive persistence",
+        "Multiplicative persistence",
+        "Nearest square",
       ],
     ],
     [

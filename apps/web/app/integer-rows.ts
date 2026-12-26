@@ -83,6 +83,13 @@ export function describeInteger(input: string): Described {
       `${d.goldbach.first[0]} + ${d.goldbach.first[1]} / ${d.goldbach.last[0]} + ${d.goldbach.last[1]}`,
     ]);
   }
+  if (d.romanNumeral !== null) rows.push(["Roman numeral", d.romanNumeral]);
+  rows.push(["Additive persistence", String(d.additivePersistence)]);
+  rows.push(["Multiplicative persistence", String(d.multiplicativePersistence)]);
+  rows.push([
+    "Nearest square",
+    `${d.nearestSquare.root}^2 = ${d.nearestSquare.square} (difference ${d.nearestSquare.difference})`,
+  ]);
   rows.push([
     "Divisors",
     d.divisors === null
