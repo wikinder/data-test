@@ -316,6 +316,17 @@ async function main() {
     );
     await navigate(`${base}/?integer=1111111111111111111`);
     check("repunit page loads", await waitForText("1111111111111111111"));
+    check("related links pod", await waitForText("Related"));
+    check("digit product row", await waitForText("Digit product"));
+    await navigate(`${base}/?shogi=${encodeURIComponent("7g7f_3c3d_8h2b+_3a2b")}`);
+    check("underscore kifu canonical row", await waitForText("7g7f_3c3d_8h2b+_3a2b"));
+    check(
+      "legal moves stay a ul of links",
+      await evaluate(
+        `document.querySelector("ul.move-links") !== null && document.querySelectorAll("ul.move-links li a").length > 0`,
+      ),
+    );
+    check("checking moves row", await waitForText("Checking moves"));
     await navigate(`${base}/`);
     check("top page all inputs", await evaluate(`document.querySelectorAll("input").length === 8`));
     check(
