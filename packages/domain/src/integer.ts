@@ -134,6 +134,8 @@ export interface IntegerData {
   readonly triangularValue: bigint | null;
   /** Sum of squares 1^2+...+n^2 for n >= 0; null for n < 0. */
   readonly sumOfSquaresValue: bigint | null;
+  /** Primorial n# (product of primes <= n) for 0 <= n <= 100; null beyond. */
+  readonly primorialValue: bigint | null;
 }
 
 export const INTEGER_TWIN_LIMIT = 10_000_000;
@@ -260,6 +262,7 @@ export function parseInteger(input: string): Result<IntegerData> {
     factorialValue: factorialValueOf(value),
     triangularValue: value < 0n ? null : (value * (value + 1n)) / 2n,
     sumOfSquaresValue: value < 0n ? null : (value * (value + 1n) * (2n * value + 1n)) / 6n,
+    primorialValue: primorialValueOf(value),
   });
 }
 
@@ -1453,4 +1456,14 @@ function factorialValueOf(value: bigint): bigint | null {
 function isSuperperfect(value: bigint, sigma: bigint): boolean {
   const sigmaFactors = factorize(sigma, 100_000);
   return sigmaFactors !== null && sumDivisors(sigmaFactors) === 2n * value;
+}
+
+function primorialValueOf(value: bigint): bigint | null {
+  if (value < 0n || value > 100n) return null;
+  let result = 1n;
+  for (const prime of SMALL_PRIMES) {
+    if (prime > value) break;
+    result *= prime;
+  }
+  return result;
 }
