@@ -110,3 +110,40 @@ describe("characters deepening 5", () => {
     expect(cjkBlockOf(0x3400)).toBe("Extension A");
   });
 });
+
+import { parseChess, parseShogi } from "./positions";
+
+describe("positions deepening 5", () => {
+  it("chess structure", () => {
+    const start = parseChess("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    expect(start.ok).toBe(true);
+    if (!start.ok) return;
+    expect(start.value.attackedSquaresWhite).toBe(22);
+    expect(start.value.hangingWhite).toEqual([]);
+    expect(start.value.pawnStructure.white).toEqual({
+      doubled: 0,
+      isolated: 0,
+      passed: 0,
+    });
+    expect(start.value.openFiles).toBe("none");
+    expect(start.value.insufficientMaterial).toBe(false);
+    const bare = parseChess("8/8/4k3/8/8/3NK3/8/8 w - - 0 1");
+    expect(bare.ok && bare.value.insufficientMaterial).toBe(true);
+    const hanging = parseChess("4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1");
+    expect(hanging.ok && hanging.value.hangingWhite).toEqual([]); // defended by Ke1
+    expect(hanging.ok && hanging.value.hangingBlack).toEqual(["qd5"]);
+  });
+  it("shogi attack and declaration points", () => {
+    const start = parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1");
+    expect(start.ok).toBe(true);
+    if (!start.ok) return;
+    expect(start.value.attackedSquaresSente).toBe(start.value.attackedSquaresGote);
+    expect(start.value.declarationPointsSente).toBe(0);
+    expect(start.value.senteKingInCamp).toBe(false);
+    expect(start.value.handCountSente).toBe(0);
+    const camp = parseShogi("4K4/9/9/9/9/9/9/9/4k4 b RB 1");
+    expect(camp.ok && camp.value.senteKingInCamp).toBe(true);
+    expect(camp.ok && camp.value.declarationPointsSente).toBe(10);
+    expect(camp.ok && camp.value.handCountSente).toBe(2);
+  });
+});

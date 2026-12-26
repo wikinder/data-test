@@ -34,6 +34,25 @@ export interface ChessData {
    * this code; it is not Polyglot-compatible.
    */
   readonly zobristHash: string;
+  /** Squares attacked by each side (pseudo-legal attacks, pins ignored). */
+  readonly attackedSquaresWhite: number;
+  readonly attackedSquaresBlack: number;
+  /** Non-king pieces attacked and not defended, as "Qd1" style labels. */
+  readonly hangingWhite: readonly string[];
+  readonly hangingBlack: readonly string[];
+  /** Pawn structure counts per side. */
+  readonly pawnStructure: {
+    readonly white: { doubled: number; isolated: number; passed: number };
+    readonly black: { doubled: number; isolated: number; passed: number };
+  };
+  readonly bishopPairWhite: boolean;
+  readonly bishopPairBlack: boolean;
+  /** Files with no pawns of either side / of one side, as file letters. */
+  readonly openFiles: string;
+  readonly halfOpenFilesWhite: string;
+  readonly halfOpenFilesBlack: string;
+  /** FIDE insufficient mating material (K-K, K+minor-K, K+B-K+B same color). */
+  readonly insufficientMaterial: boolean;
 }
 
 export interface ShogiData {
@@ -82,6 +101,22 @@ export interface ShogiData {
   readonly movesApplied: number;
   /** Canonical halfwidth kifu (USI moves) when given as kifu, else null. */
   readonly kifu: string | null;
+  /** Squares attacked by each side (drops not counted). */
+  readonly attackedSquaresSente: number;
+  readonly attackedSquaresGote: number;
+  /**
+   * Entering-king declaration points: pieces in the opponent camp plus
+   * hand pieces, rook/bishop 5, others 1 (king excluded). Sente needs 28,
+   * gote 27 under the 27-point rule.
+   */
+  readonly declarationPointsSente: number;
+  readonly declarationPointsGote: number;
+  /** Whether each king stands in the opponent camp (entering king). */
+  readonly senteKingInCamp: boolean;
+  readonly goteKingInCamp: boolean;
+  /** Total pieces in hand per side. */
+  readonly handCountSente: number;
+  readonly handCountGote: number;
 }
 
 const CHESS_VALUES: Readonly<Record<string, number>> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -216,6 +251,20 @@ export function parseChess(input: string): Result<ChessData> {
           ? "check"
           : "normal",
     zobristHash: chessZobrist(board, side, castling, enPassant),
+    attackedSquaresWhite: chessAttackedCount(board, true),
+    attackedSquaresBlack: chessAttackedCount(board, false),
+    hangingWhite: chessHanging(board, true),
+    hangingBlack: chessHanging(board, false),
+    pawnStructure: {
+      white: chessPawnStructure(board, true),
+      black: chessPawnStructure(board, false),
+    },
+    bishopPairWhite: count("B") >= 2,
+    bishopPairBlack: count("b") >= 2,
+    openFiles: chessOpenFiles(board, null),
+    halfOpenFilesWhite: chessOpenFiles(board, true),
+    halfOpenFilesBlack: chessOpenFiles(board, false),
+    insufficientMaterial: chessInsufficientMaterial(board),
     symmetry: {
       fileMirror: board.every((piece, i) => {
         const x = i % 8;
@@ -721,6 +770,14 @@ function parseSfen(input: string): Result<ShogiData> {
     inputKind: "sfen",
     movesApplied: 0,
     kifu: null,
+    attackedSquaresSente: shogiAttackedCount(board, true),
+    attackedSquaresGote: shogiAttackedCount(board, false),
+    declarationPointsSente: shogiDeclarationPoints(board, handCounts, true),
+    declarationPointsGote: shogiDeclarationPoints(board, handCounts, false),
+    senteKingInCamp: shogiKingInCamp(board, true),
+    goteKingInCamp: shogiKingInCamp(board, false),
+    handCountSente: [...handCounts.values()].reduce((acc, c) => acc + c.sente, 0),
+    handCountGote: [...handCounts.values()].reduce((acc, c) => acc + c.gote, 0),
     rotationSymmetric:
       board.every((piece, i) => {
         const opposite = board[80 - i];
@@ -1518,4 +1575,126 @@ function shogiJapaneseNotation(move: ShogiMove): string {
     : SHOGI_GLYPHS[move.pieceType]!;
   const suffix = move.drop ? "打" : move.promote ? "成" : "";
   return `${file}${rank}${glyph}${suffix}`;
+}
+
+function chessAttackedCount(board: ChessBoard, byWhite: boolean): number {
+  let total = 0;
+  for (let y = 0; y < 8; y += 1)
+    for (let x = 0; x < 8; x += 1) if (chessSquareAttacked(board, x, y, byWhite)) total += 1;
+  return total;
+}
+
+function chessSquareName(index: number): string {
+  return `${"abcdefgh"[index % 8]}${8 - Math.floor(index / 8)}`;
+}
+
+function chessHanging(board: ChessBoard, white: boolean): string[] {
+  const hanging: string[] = [];
+  board.forEach((piece, i) => {
+    if (piece === null || piece.toLowerCase() === "k") return;
+    if (white ? piece !== piece.toUpperCase() : piece !== piece.toLowerCase()) return;
+    const x = i % 8;
+    const y = Math.floor(i / 8);
+    if (chessSquareAttacked(board, x, y, !white) && !chessSquareAttacked(board, x, y, white))
+      hanging.push(`${piece}${chessSquareName(i)}`);
+  });
+  return hanging;
+}
+
+function chessPawnStructure(
+  board: ChessBoard,
+  white: boolean,
+): { doubled: number; isolated: number; passed: number } {
+  const pawn = white ? "P" : "p";
+  const enemy = white ? "p" : "P";
+  const files: number[][] = Array.from({ length: 8 }, () => []);
+  board.forEach((piece, i) => {
+    if (piece === pawn) files[i % 8]!.push(Math.floor(i / 8));
+  });
+  let doubled = 0;
+  let isolated = 0;
+  let passed = 0;
+  files.forEach((ranks, x) => {
+    if (ranks.length > 1) doubled += ranks.length - 1;
+    const neighborPawns = (x > 0 ? files[x - 1]!.length : 0) + (x < 7 ? files[x + 1]!.length : 0);
+    if (ranks.length > 0 && neighborPawns === 0) isolated += ranks.length;
+    for (const y of ranks) {
+      let blocked = false;
+      board.forEach((piece, i) => {
+        if (piece !== enemy) return;
+        const ex = i % 8;
+        const ey = Math.floor(i / 8);
+        if (Math.abs(ex - x) <= 1 && (white ? ey < y : ey > y)) blocked = true;
+      });
+      if (!blocked) passed += 1;
+    }
+  });
+  return { doubled, isolated, passed };
+}
+
+/** white=true: files with no white pawn but a black pawn; null: open files. */
+function chessOpenFiles(board: ChessBoard, white: boolean | null): string {
+  let out = "";
+  for (let x = 0; x < 8; x += 1) {
+    let whitePawns = 0;
+    let blackPawns = 0;
+    for (let y = 0; y < 8; y += 1) {
+      const piece = board[y * 8 + x];
+      if (piece === "P") whitePawns += 1;
+      if (piece === "p") blackPawns += 1;
+    }
+    const include =
+      white === null
+        ? whitePawns === 0 && blackPawns === 0
+        : white
+          ? whitePawns === 0 && blackPawns > 0
+          : blackPawns === 0 && whitePawns > 0;
+    if (include) out += "abcdefgh"[x];
+  }
+  return out === "" ? "none" : out;
+}
+
+function chessInsufficientMaterial(board: ChessBoard): boolean {
+  const pieces = board
+    .map((piece, i) => ({ piece, i }))
+    .filter((entry) => entry.piece !== null && entry.piece.toLowerCase() !== "k");
+  if (pieces.length === 0) return true;
+  if (pieces.length === 1) return ["b", "n"].includes(pieces[0]!.piece!.toLowerCase());
+  if (pieces.length === 2) {
+    const [a, b] = pieces as [{ piece: string; i: number }, { piece: string; i: number }];
+    if (a.piece.toLowerCase() !== "b" || b.piece.toLowerCase() !== "b") return false;
+    if (a.piece === b.piece) return false;
+    const colorOf = (i: number) => (i % 8) + Math.floor(i / 8);
+    return colorOf(a.i) % 2 === colorOf(b.i) % 2;
+  }
+  return false;
+}
+
+function shogiAttackedCount(board: ShogiBoard, bySente: boolean): number {
+  let total = 0;
+  for (let i = 0; i < 81; i += 1) if (shogiSquareAttacked(board, i, bySente)) total += 1;
+  return total;
+}
+
+function shogiDeclarationPoints(
+  board: ShogiBoard,
+  handCounts: ReadonlyMap<string, { sente: number; gote: number }>,
+  sente: boolean,
+): number {
+  const pointOf = (type: string): number => (type === "R" || type === "B" ? 5 : 1);
+  let points = 0;
+  board.forEach((piece, i) => {
+    if (piece === null || piece.sente !== sente || piece.type === "K") return;
+    const y = Math.floor(i / 9);
+    if (sente ? y <= 2 : y >= 6) points += pointOf(piece.type);
+  });
+  for (const [piece, counts] of handCounts)
+    points += (sente ? counts.sente : counts.gote) * pointOf(piece);
+  return points;
+}
+
+function shogiKingInCamp(board: ShogiBoard, sente: boolean): boolean {
+  const king = board.findIndex((p) => p?.type === "K" && p.sente === sente);
+  const y = Math.floor(king / 9);
+  return sente ? y <= 2 : y >= 6;
 }
