@@ -48,15 +48,39 @@ const FORMS: readonly { category: Category; label: string; placeholder: string }
   },
 ];
 
-const EXAMPLES: readonly string[] = [
-  "/?integer=1111111111111111111",
-  "/?date=1969-07-20",
-  "/?color=7f3fbf",
-  "/?unicode=10FFFF",
-  "/?kanji=%F0%B1%81%AC",
-  "/?emoji=%F0%9F%91%A8%E2%80%8D%F0%9F%91%A9%E2%80%8D%F0%9F%91%A7%E2%80%8D%F0%9F%91%A6",
-  "/?chess=rnb1kbnr%2Fpppp1ppp%2F8%2F4p3%2F6Pq%2F5P2%2FPPPPP2P%2FRNBQKBNR%20w%20KQkq%20-%201%203",
-  "/?shogi=%E2%96%B2%EF%BC%97%E5%85%AD%E6%AD%A9%20%E2%96%B3%EF%BC%93%E5%9B%9B%E6%AD%A9%20%E2%96%B2%EF%BC%92%E4%BA%8C%E8%A7%92%E6%88%90%20%E2%96%B3%E5%90%8C%E9%8A%80",
+const EXAMPLES: readonly { label: string; category: Category; value: string }[] = [
+  { label: "Integer: 1111111111111111111", category: "integer", value: "1111111111111111111" },
+  { label: "Date: 1969-07-20", category: "date", value: "1969-07-20" },
+  { label: "Color code: #7f3fbf", category: "color", value: "7f3fbf" },
+  { label: "Unicode character: U+10FFFF", category: "unicode", value: "10FFFF" },
+  { label: "Kanji: \u{3106C} (U+3106C)", category: "kanji", value: "\u{3106C}" },
+  {
+    label: "Emoji: \u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}",
+    category: "emoji",
+    value: "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}",
+  },
+  {
+    label: "Chess position: fool's mate (FEN)",
+    category: "chess",
+    value: "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+  },
+  {
+    label:
+      "Shogi kifu from the initial position (Japanese): \u25B2\uFF17\u516D\u6B69 \u25B3\uFF13\u56DB\u6B69 \u25B2\uFF12\u4E8C\u89D2\u6210 \u25B3\u540C\u9280",
+    category: "shogi",
+    value:
+      "\u25B2\uFF17\u516D\u6B69 \u25B3\uFF13\u56DB\u6B69 \u25B2\uFF12\u4E8C\u89D2\u6210 \u25B3\u540C\u9280",
+  },
+  {
+    label: "Shogi kifu from the initial position (USI): 7g7f 3c3d 8h2b+ 3a2b",
+    category: "shogi",
+    value: "7g7f 3c3d 8h2b+ 3a2b",
+  },
+  {
+    label: "Shogi position: initial position (SFEN)",
+    category: "shogi",
+    value: "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
+  },
 ];
 
 export default function Page() {
@@ -144,9 +168,11 @@ function DataPage() {
         <section>
           <h2>Examples</h2>
           <ul>
-            {EXAMPLES.map((href) => (
-              <li key={href}>
-                <a href={`${BASE_PATH}${href}`}>{href}</a>
+            {EXAMPLES.map((example) => (
+              <li key={example.label}>
+                <a href={`${BASE_PATH}/?${example.category}=${encodeURIComponent(example.value)}`}>
+                  {example.label}
+                </a>
               </li>
             ))}
           </ul>

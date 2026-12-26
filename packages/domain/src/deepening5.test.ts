@@ -211,3 +211,15 @@ describe("characters deepening 6", () => {
     expect(heart.ok && heart.value.emojiPresentationForm).toBe("\u2764\uFE0F");
   });
 });
+
+describe("top page shogi examples", () => {
+  it("Japanese and USI kifu reach the same position", () => {
+    const jp = parseShogi("▲７六歩 △３四歩 ▲２二角成 △同銀");
+    const usi = parseShogi("7g7f 3c3d 8h2b+ 3a2b");
+    expect(jp.ok).toBe(true);
+    expect(usi.ok).toBe(true);
+    if (!jp.ok || !usi.ok) return;
+    expect(jp.value.canonical).toBe(usi.value.canonical);
+    expect(jp.value.movesApplied).toBe(4);
+  });
+});
