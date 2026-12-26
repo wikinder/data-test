@@ -124,8 +124,7 @@ export function describeInteger(input: string): Described {
   rows.push(["Base 36", d.base36]);
   rows.push(["Factorial number system", d.factorialNumberSystem]);
   if (d.factorialValue !== null) rows.push(["Factorial n!", String(d.factorialValue)]);
-  if (d.triangularValue !== null)
-    rows.push(["Triangular number T_n", String(d.triangularValue)]);
+  if (d.triangularValue !== null) rows.push(["Triangular number T_n", String(d.triangularValue)]);
   if (d.sumOfSquaresValue !== null)
     rows.push(["Sum of squares 1^2+...+n^2", String(d.sumOfSquaresValue)]);
   rows.push([

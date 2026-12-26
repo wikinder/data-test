@@ -306,9 +306,7 @@ export function parseChess(input: string): Result<ChessData> {
       castling: chessMoves.filter((move) => move.castle !== undefined).length,
     },
     checkingMoves: chessMoves
-      .filter((move) =>
-        chessKingAttacked(chessApplyBoard(board, move, side === "w"), side !== "w"),
-      )
+      .filter((move) => chessKingAttacked(chessApplyBoard(board, move, side === "w"), side !== "w"))
       .map(chessMoveNotation)
       .toSorted(),
     capturingMoves: chessMoves

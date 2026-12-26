@@ -262,7 +262,20 @@ export function parseDate(input: string): Result<DateData> {
     gregorianJulianDifference: julianEpochDays(year, month, day) - epochDays,
     zodiacAnimal: ZODIAC_ANIMALS[mod(year - 4, 12)]!,
     zodiacSign: zodiacSignOf(month, day),
-    season: ["Winter","Winter","Spring","Spring","Spring","Summer","Summer","Summer","Autumn","Autumn","Autumn","Winter"][month - 1]!,
+    season: [
+      "Winter",
+      "Winter",
+      "Spring",
+      "Spring",
+      "Spring",
+      "Summer",
+      "Summer",
+      "Summer",
+      "Autumn",
+      "Autumn",
+      "Autumn",
+      "Winter",
+    ][month - 1]!,
     isFriday13th: weekdayIndex === 5 && day === 13,
     ...nextFriday13thOf(epochDays),
     moonAgeApprox: moonAgeApprox(epochDays),
@@ -586,9 +599,18 @@ function intlCalendar(year: number, month: number, day: number, calendar: string
 }
 
 const ZODIAC_SIGNS: readonly (readonly [number, string])[] = [
-  [119, "Capricorn"], [218, "Aquarius"], [320, "Pisces"], [419, "Aries"],
-  [520, "Taurus"], [620, "Gemini"], [722, "Cancer"], [822, "Leo"],
-  [922, "Virgo"], [1022, "Libra"], [1121, "Scorpio"], [1221, "Sagittarius"],
+  [119, "Capricorn"],
+  [218, "Aquarius"],
+  [320, "Pisces"],
+  [419, "Aries"],
+  [520, "Taurus"],
+  [620, "Gemini"],
+  [722, "Cancer"],
+  [822, "Leo"],
+  [922, "Virgo"],
+  [1022, "Libra"],
+  [1121, "Scorpio"],
+  [1221, "Sagittarius"],
   [1231, "Capricorn"],
 ];
 function zodiacSignOf(month: number, day: number): string {

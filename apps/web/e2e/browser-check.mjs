@@ -312,7 +312,9 @@ async function main() {
     check("legacy number param shows factorization", await waitForText("2^1 × 3^1 × 7^1"));
     check(
       "legacy number param rewritten to integer",
-      await evaluate(`window.location.search.includes("integer=42") && !window.location.search.includes("number=")`),
+      await evaluate(
+        `window.location.search.includes("integer=42") && !window.location.search.includes("number=")`,
+      ),
     );
     await navigate(`${base}/?integer=1111111111111111111`);
     check("repunit page loads", await waitForText("1111111111111111111"));
@@ -341,10 +343,7 @@ async function main() {
       ),
     );
     await navigate(`${base}/?shogi=${encodeURIComponent("▲７六歩 △３四歩 ▲２二角成 △同銀")}`);
-    check(
-      "canonical kifu rows",
-      await waitForText("☗7六歩☖3四歩☗2二角成☖同銀"),
-    );
+    check("canonical kifu rows", await waitForText("☗7六歩☖3四歩☗2二角成☖同銀"));
 
     // Keyboard: "/" focuses the first input; skip link exists.
     await navigate(`${base}/`);

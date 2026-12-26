@@ -389,7 +389,6 @@ function ResultPanel({ category, input }: { category: Category; input: string })
   );
 }
 
-
 /** Neighbouring values as links, Wolfram Alpha "related" style. */
 function relatedLinks(
   category: Category,
