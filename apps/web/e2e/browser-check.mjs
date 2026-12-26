@@ -334,6 +334,13 @@ async function main() {
     check("zodiac sign row", await waitForText("Capricorn"));
     await navigate(`${base}/?integer=10`);
     check("factorial value row", await waitForText("3628800"));
+    await navigate(`${base}/?integer=42`);
+    check(
+      "mathjax euler typesets factorization",
+      await evaluate(
+        `new Promise((resolve) => { let n = 0; const t = setInterval(() => { if (document.querySelector("mjx-container")) { clearInterval(t); resolve(true); } else if (++n > 50) { clearInterval(t); resolve(false); } }, 200); })`,
+      ),
+    );
     await navigate(`${base}/`);
     check("top page all inputs", await evaluate(`document.querySelectorAll("input").length === 8`));
     check(
