@@ -15,7 +15,7 @@ Exactly eight categories:
 - `/?chess=rnbqkbnr%2Fpppppppp%2F8%2F8%2F8%2F8%2FPPPPPPPP%2FRNBQKBNR%20w%20KQkq%20-%200%201` — chess position (FEN)
 - `/?shogi=lnsgkgsnl%2F1r5b1%2Fppppppppp%2F9%2F9%2F9%2FPPPPPPPPP%2F1B5R1%2FLNSGKGSNL%20b%20-%201` — shogi position (SFEN)
 
-Exactly one category query parameter is accepted. The integer category was renamed from `number` to `integer` for strictness; legacy `?number=` URLs still resolve and show the canonical `?integer=` URL. Inputs are normalized to a canonical URL shown on the result page. Result pages use a Wolfram Alpha-style pod structure (input interpretation first, then grouped result pods), a compact wrapping list of legal-move links for chess and shogi, and related-value links (integer neighbours, date shifts, neighbouring code points, color inverse) where applicable.
+Exactly one category query parameter is accepted. The integer category was renamed from `number` to `integer` for strictness; legacy `?number=` URLs still resolve and show the canonical `?integer=` URL. Inputs are normalized to a canonical URL shown on the result page. Result pages use a Wolfram Alpha-style pod structure (input interpretation first, then grouped result pods), a compact wrapping list of legal-move links for chess and shogi, and related-value links (integer neighbours, date shifts, neighbouring code points, color inverse) where applicable. Formula-like rows (prime factorization, abundancy index, Zeckendorf representation) are typeset with MathJax 4.1 using the Neo Euler font extension (mathjax-euler).
 
 ### Integer
 
