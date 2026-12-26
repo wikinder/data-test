@@ -1097,6 +1097,8 @@ function describe(
             "Move kinds",
             `captures ${d.moveKinds.captures}, checks ${d.moveKinds.checks}, promotions ${d.moveKinds.promotions}, castling ${d.moveKinds.castling}`,
           ],
+          ["Checking moves", d.checkingMoves.join(" ") || "none"],
+          ["Capturing moves", d.capturingMoves.join(" ") || "none"],
           ...d.pieceCounts.map(
             ({ piece, white, black }) =>
               [`Pieces ${piece}`, `white ${white}, black ${black}`] as Row,
@@ -1152,6 +1154,8 @@ function describe(
             "Move kinds",
             `captures ${d.moveKinds.captures}, checks ${d.moveKinds.checks}, promotions ${d.moveKinds.promotions}, drops ${d.moveKinds.drops}`,
           ],
+          ["Checking moves", d.checkingMoves.join(" ") || "none"],
+          ["Capturing moves", d.capturingMoves.join(" ") || "none"],
           ...d.pieceCounts.map(
             ({ piece, sente, gote }) => [`Pieces ${piece}`, `sente ${sente}, gote ${gote}`] as Row,
           ),

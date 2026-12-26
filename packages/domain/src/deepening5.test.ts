@@ -393,3 +393,16 @@ describe("digit and calendar extras", () => {
     expect(r2.ok && r2.value.season).toBe("Summer");
   });
 });
+
+describe("checking and capturing moves", () => {
+  it("chess: Qh4# is a checking move", () => {
+    const r = parseChess("rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2");
+    expect(r.ok && r.value.checkingMoves).toContain("d8h4");
+    expect(r.ok && r.value.checkingMoves.length).toBe(r.ok ? r.value.moveKinds.checks : -1);
+  });
+  it("shogi initial position has no checks or captures", () => {
+    const r = parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1");
+    expect(r.ok && r.value.checkingMoves).toEqual([]);
+    expect(r.ok && r.value.capturingMoves).toEqual([]);
+  });
+});

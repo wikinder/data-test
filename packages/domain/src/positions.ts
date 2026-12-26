@@ -60,6 +60,9 @@ export interface ChessData {
     readonly promotions: number;
     readonly castling: number;
   };
+  /** Legal moves giving check / capturing, in UCI notation. */
+  readonly checkingMoves: readonly string[];
+  readonly capturingMoves: readonly string[];
 }
 
 export interface ShogiData {
@@ -141,6 +144,9 @@ export interface ShogiData {
     readonly promotions: number;
     readonly drops: number;
   };
+  /** Legal moves giving check / capturing, in USI notation. */
+  readonly checkingMoves: readonly string[];
+  readonly capturingMoves: readonly string[];
 }
 
 const CHESS_VALUES: Readonly<Record<string, number>> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -299,6 +305,16 @@ export function parseChess(input: string): Result<ChessData> {
       promotions: chessMoves.filter((move) => move.promotion !== undefined).length,
       castling: chessMoves.filter((move) => move.castle !== undefined).length,
     },
+    checkingMoves: chessMoves
+      .filter((move) =>
+        chessKingAttacked(chessApplyBoard(board, move, side === "w"), side !== "w"),
+      )
+      .map(chessMoveNotation)
+      .toSorted(),
+    capturingMoves: chessMoves
+      .filter((move) => board[move.to] !== null || move.enPassantCapture === true)
+      .map(chessMoveNotation)
+      .toSorted(),
     symmetry: {
       fileMirror: board.every((piece, i) => {
         const x = i % 8;
@@ -830,6 +846,14 @@ function parseSfen(input: string): Result<ShogiData> {
       promotions: shogiMoves.filter((move) => move.promote).length,
       drops: shogiMoves.filter((move) => move.drop).length,
     },
+    checkingMoves: shogiMoves
+      .filter((move) => shogiKingAttacked(move.board, !senteToMove))
+      .map((move) => move.notation)
+      .toSorted(),
+    capturingMoves: shogiMoves
+      .filter((move) => !move.drop && board[move.to] !== null)
+      .map((move) => move.notation)
+      .toSorted(),
     rotationSymmetric:
       board.every((piece, i) => {
         const opposite = board[80 - i];
