@@ -964,7 +964,7 @@ function describe(
       return {
         ok: true,
         title: `Date ${d.canonical}`,
-        interpretation: d.canonical,
+        interpretation: `${d.weekday}, ${d.monthName} ${d.day}, ${d.year}`,
         documentTitle: `${d.canonical} (${d.weekday})`,
         canonicalQueryValue: d.canonical,
         rows: [
@@ -1044,7 +1044,7 @@ function describe(
       return {
         ok: true,
         title: `Color ${d.canonical}`,
-        interpretation: d.canonical,
+        interpretation: `${d.canonical} (${d.nearestNamedColor.name})`,
         documentTitle: `${d.canonical} ${d.nearestNamedColor.name}`,
         canonicalQueryValue: d.hex,
         swatch: d.canonical,
