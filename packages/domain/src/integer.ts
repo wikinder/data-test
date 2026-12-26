@@ -112,7 +112,7 @@ export const INTEGER_PRIME_PI_LIMIT = 10_000_000;
  * general factorization needs ECM / number-field-sieve class methods,
  * which are not implemented in the browser and are reported as such.
  */
-export const INTEGER_PRECOMPUTED_LIMIT = 10_000_000;
+const INTEGER_PRECOMPUTED_LIMIT = 10_000_000;
 
 const INTEGER_PATTERN = /^-?\d+$/;
 
@@ -441,7 +441,7 @@ export function factorize(value: bigint): readonly { prime: bigint; exponent: nu
   return factorizeWithMethod(value).factors;
 }
 
-export function factorizeWithMethod(value: bigint): {
+function factorizeWithMethod(value: bigint): {
   factors: readonly { prime: bigint; exponent: number }[] | null;
   method: "precomputed" | "pollard-rho";
 } {
