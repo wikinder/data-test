@@ -758,6 +758,9 @@ function classificationsOf(
     if (factors.length === 1 && (factors[0]?.exponent ?? 0) >= 2) names.push("prime power");
     const sigma = sumDivisors(factors);
     if (sigma === 2n * value) names.push("perfect");
+    if (sigma % value === 0n && sigma / value >= 3n)
+      names.push(`multiply perfect (k=${sigma / value})`);
+    if (isSuperperfect(value, sigma)) names.push("superperfect");
     else if (sigma > 2n * value) names.push("abundant");
     else names.push("deficient");
     if (amicablePartner !== null) names.push(`amicable (with ${amicablePartner})`);
@@ -1438,4 +1441,10 @@ function factorialValueOf(value: bigint): bigint | null {
   let result = 1n;
   for (let i = 2n; i <= value; i += 1n) result *= i;
   return result;
+}
+
+/** sigma(sigma(n)) = 2n, with a capped factorization budget for sigma(n). */
+function isSuperperfect(value: bigint, sigma: bigint): boolean {
+  const sigmaFactors = factorize(sigma, 100_000);
+  return sigmaFactors !== null && sumDivisors(sigmaFactors) === 2n * value;
 }

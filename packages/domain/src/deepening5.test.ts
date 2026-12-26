@@ -465,3 +465,12 @@ describe("factorial and triangular values", () => {
     expect(neg.ok && neg.value.triangularValue).toBeNull();
   });
 });
+
+describe("multiply perfect and superperfect", () => {
+  it("120 is multiply perfect k=3; 4 and 16 are superperfect", () => {
+    expect(classificationsOfInput("120")).toContain("multiply perfect (k=3)");
+    expect(classificationsOfInput("4")).toContain("superperfect");
+    expect(classificationsOfInput("16")).toContain("superperfect");
+    expect(classificationsOfInput("6")).not.toContain("superperfect");
+  });
+});
