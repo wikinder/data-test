@@ -944,6 +944,10 @@ function describe(
           ["Half-open files (white)", d.halfOpenFilesWhite],
           ["Half-open files (black)", d.halfOpenFilesBlack],
           ["Insufficient material", String(d.insufficientMaterial)],
+          [
+            "Move kinds",
+            `captures ${d.moveKinds.captures}, checks ${d.moveKinds.checks}, promotions ${d.moveKinds.promotions}, castling ${d.moveKinds.castling}`,
+          ],
           ...d.pieceCounts.map(
             ({ piece, white, black }) =>
               [`Pieces ${piece}`, `white ${white}, black ${black}`] as Row,
@@ -991,6 +995,10 @@ function describe(
           ["Gote king in camp", String(d.goteKingInCamp)],
           ["Pieces in hand (sente)", String(d.handCountSente)],
           ["Pieces in hand (gote)", String(d.handCountGote)],
+          [
+            "Move kinds",
+            `captures ${d.moveKinds.captures}, checks ${d.moveKinds.checks}, promotions ${d.moveKinds.promotions}, drops ${d.moveKinds.drops}`,
+          ],
           ...d.pieceCounts.map(
             ({ piece, sente, gote }) => [`Pieces ${piece}`, `sente ${sente}, gote ${gote}`] as Row,
           ),

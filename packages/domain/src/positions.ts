@@ -53,6 +53,13 @@ export interface ChessData {
   readonly halfOpenFilesBlack: string;
   /** FIDE insufficient mating material (K-K, K+minor-K, K+B-K+B same color). */
   readonly insufficientMaterial: boolean;
+  /** Legal move counts by kind. */
+  readonly moveKinds: {
+    readonly captures: number;
+    readonly checks: number;
+    readonly promotions: number;
+    readonly castling: number;
+  };
 }
 
 export interface ShogiData {
@@ -117,6 +124,13 @@ export interface ShogiData {
   /** Total pieces in hand per side. */
   readonly handCountSente: number;
   readonly handCountGote: number;
+  /** Legal move counts by kind. */
+  readonly moveKinds: {
+    readonly captures: number;
+    readonly checks: number;
+    readonly promotions: number;
+    readonly drops: number;
+  };
 }
 
 const CHESS_VALUES: Readonly<Record<string, number>> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -265,6 +279,16 @@ export function parseChess(input: string): Result<ChessData> {
     halfOpenFilesWhite: chessOpenFiles(board, true),
     halfOpenFilesBlack: chessOpenFiles(board, false),
     insufficientMaterial: chessInsufficientMaterial(board),
+    moveKinds: {
+      captures: chessMoves.filter(
+        (move) => board[move.to] !== null || move.enPassantCapture === true,
+      ).length,
+      checks: chessMoves.filter((move) =>
+        chessKingAttacked(chessApplyBoard(board, move, side === "w"), side !== "w"),
+      ).length,
+      promotions: chessMoves.filter((move) => move.promotion !== undefined).length,
+      castling: chessMoves.filter((move) => move.castle !== undefined).length,
+    },
     symmetry: {
       fileMirror: board.every((piece, i) => {
         const x = i % 8;
@@ -778,6 +802,12 @@ function parseSfen(input: string): Result<ShogiData> {
     goteKingInCamp: shogiKingInCamp(board, false),
     handCountSente: [...handCounts.values()].reduce((acc, c) => acc + c.sente, 0),
     handCountGote: [...handCounts.values()].reduce((acc, c) => acc + c.gote, 0),
+    moveKinds: {
+      captures: shogiMoves.filter((move) => !move.drop && board[move.to] !== null).length,
+      checks: shogiMoves.filter((move) => shogiKingAttacked(move.board, !senteToMove)).length,
+      promotions: shogiMoves.filter((move) => move.promote).length,
+      drops: shogiMoves.filter((move) => move.drop).length,
+    },
     rotationSymmetric:
       board.every((piece, i) => {
         const opposite = board[80 - i];
@@ -1695,4 +1725,25 @@ function shogiKingInCamp(board: ShogiBoard, sente: boolean): boolean {
   const king = board.findIndex((p) => p?.type === "K" && p.sente === sente);
   const y = Math.floor(king / 9);
   return sente ? y <= 2 : y >= 6;
+}
+
+function chessApplyBoard(board: ChessBoard, move: ChessMove, white: boolean): ChessBoard {
+  const next = [...board];
+  const piece = next[move.from]!;
+  next[move.from] = null;
+  if (move.enPassantCapture) next[move.to + (white ? 8 : -8)] = null;
+  next[move.to] =
+    move.promotion === undefined ? piece : white ? move.promotion.toUpperCase() : move.promotion;
+  if (move.castle !== undefined) {
+    const rookMoves: Record<string, readonly [number, number]> = {
+      K: [63, 61],
+      Q: [56, 59],
+      k: [7, 5],
+      q: [0, 3],
+    };
+    const [rookFrom, rookTo] = rookMoves[move.castle]!;
+    next[rookTo] = next[rookFrom] ?? null;
+    next[rookFrom] = null;
+  }
+  return next;
 }

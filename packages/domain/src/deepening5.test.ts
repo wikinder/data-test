@@ -169,3 +169,29 @@ describe("integer deepening 6", () => {
     expect(a.ok && a.value.base36).toBe("C");
   });
 });
+
+describe("move kinds", () => {
+  it("chess", () => {
+    const start = parseChess("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    expect(start.ok && start.value.moveKinds).toEqual({
+      captures: 0,
+      checks: 0,
+      promotions: 0,
+      castling: 0,
+    });
+    const queens = parseChess("4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1");
+    expect(queens.ok && queens.value.moveKinds.captures).toBe(1);
+    expect(queens.ok && queens.value.moveKinds.checks).toBeGreaterThan(0);
+  });
+  it("shogi", () => {
+    const start = parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1");
+    expect(start.ok && start.value.moveKinds).toEqual({
+      captures: 0,
+      checks: 0,
+      promotions: 0,
+      drops: 0,
+    });
+    const withHand = parseShogi("4k4/9/9/9/9/9/9/9/4K4 b P 1");
+    expect(withHand.ok && withHand.value.moveKinds.drops).toBeGreaterThan(0);
+  });
+});
