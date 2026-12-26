@@ -422,10 +422,12 @@ function relatedLinks(
       case "unicode": {
         const cp = Number.parseInt(canonical, 16);
         if (!Number.isInteger(cp)) return [];
-        const hex = (v: number) => v.toString(16).toUpperCase();
         return [cp - 1, cp + 1]
           .filter((v) => v >= 0 && v <= 0x10ffff)
-          .map((v) => ({ label: `U+${hex(v)}`, value: hex(v) }));
+          .map((v) => {
+            const hex = v.toString(16).toUpperCase();
+            return { label: `U+${hex}`, value: hex };
+          });
       }
       case "color": {
         const m = /^#([0-9a-f]{6})$/i.exec(canonical);
