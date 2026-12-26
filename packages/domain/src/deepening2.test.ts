@@ -3,7 +3,7 @@ import { parseColor, wcagGrades } from "./color";
 import { parseDate, sexagenary } from "./date";
 import { emojiName } from "./emoji-names";
 import { parseKanji } from "./kanji";
-import { collatzOf, goldbachOf, parseNumber } from "./number";
+import { collatzOf, goldbachOf, parseInteger } from "./integer";
 import { parseChess, parseShogi } from "./positions";
 import { parseUnicode } from "./characters";
 import { unicodeClasses } from "./unicode-classes";
@@ -20,7 +20,7 @@ describe("integer deepening", () => {
     expect(goldbachOf(4n)?.count).toBe(1);
   });
   it("reports the divisor median", () => {
-    const result = parseNumber("12");
+    const result = parseInteger("12");
     expect(result.ok && result.value.divisorMedian).toBe(3.5);
   });
 });
@@ -66,9 +66,9 @@ describe("character deepening", () => {
     expect(eacute.ok && eacute.value.uppercase).toBe("É");
   });
   it("reports bidi and combining classes", () => {
-    expect(unicodeClasses(0x61)).toEqual({ bidiClass: "L", combiningClass: 0 });
+    expect(unicodeClasses(0x61)).toMatchObject({ bidiClass: "L", combiningClass: 0, age: "1.1" });
     expect(unicodeClasses(0x5d0).bidiClass).toBe("R");
-    expect(unicodeClasses(0x301)).toEqual({ bidiClass: "NSM", combiningClass: 230 });
+    expect(unicodeClasses(0x301)).toMatchObject({ bidiClass: "NSM", combiningClass: 230 });
     expect(unicodeClasses(0x627).bidiClass).toBe("AL");
   });
   it("reports kanji variants", () => {

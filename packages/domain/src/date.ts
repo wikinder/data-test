@@ -55,6 +55,16 @@ export interface DateData {
   readonly lunarDate: string | null;
   /** Japanese era year via Intl, e.g. 令和8年. */
   readonly japaneseEra: string | null;
+  /** Julian date at 00:00 UTC on this date (JDN - 0.5). */
+  readonly julianDateMidnight: number;
+  /** Julian date at 12:00 UTC on this date (the JDN itself). */
+  readonly julianDateNoon: number;
+  /** ISO week date string, e.g. 2026-W52-6. */
+  readonly isoWeekDate: string;
+  /** Days since 2000-01-01 (negative before). */
+  readonly daysSince2000: number;
+  /** Days since 0001-01-01 proleptic Gregorian, zero-based. */
+  readonly daysSinceYearOne: number;
 }
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -189,6 +199,11 @@ export function parseDate(input: string): Result<DateData> {
       era: "long",
       year: "numeric",
     }),
+    julianDateMidnight: epochDays + 2440588 - 0.5,
+    julianDateNoon: epochDays + 2440588,
+    isoWeekDate: `${String(isoWeekYear).padStart(4, "0")}-W${String(isoWeek).padStart(2, "0")}-${isoWeekday}`,
+    daysSince2000: epochDays - daysFromCivil(2000, 1, 1),
+    daysSinceYearOne: epochDays - daysFromCivil(1, 1, 1),
   });
 }
 
@@ -380,4 +395,22 @@ function vernalEquinoxDay(year: number): number {
 
 function autumnalEquinoxDay(year: number): number {
   return Math.floor(23.2488 + 0.242194 * (year - 1980)) - Math.floor((year - 1980) / 4);
+}
+
+/**
+ * Inverse of the ISO week date: civil date for an ISO week-year, week
+ * (1..52/53), and weekday (1 = Monday .. 7 = Sunday). Null when the week
+ * does not exist in that ISO year.
+ */
+export function civilFromIsoWeekDate(
+  isoWeekYear: number,
+  isoWeek: number,
+  isoWeekday: number,
+): { year: number; month: number; day: number } | null {
+  if (isoWeekday < 1 || isoWeekday > 7) return null;
+  if (isoWeek < 1 || isoWeek > isoWeeksInYear(isoWeekYear)) return null;
+  const firstThursday = firstIsoThursdayEpochDays(isoWeekYear);
+  // Thursday of week 1 has ISO weekday 4; step to the requested weekday.
+  const epochDays = firstThursday + (isoWeek - 1) * 7 + (isoWeekday - 4);
+  return civilFromDays(epochDays);
 }

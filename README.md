@@ -6,20 +6,20 @@ Foundational, calculable data for regular inputs.
 
 Exactly eight categories:
 
-- `/?number=42` — integer
+- `/?integer=42` — integer
 - `/?date=1970-01-01` — calendar date
 - `/?color=ff0000` — color code
-- `/?unicode=U%2B3042` — Unicode character
+- `/?unicode=3042` — Unicode character
 - `/?kanji=漢` — kanji
 - `/?emoji=🍣` — emoji
 - `/?chess=rnbqkbnr%2Fpppppppp%2F8%2F8%2F8%2F8%2FPPPPPPPP%2FRNBQKBNR%20w%20KQkq%20-%200%201` — chess position (FEN)
 - `/?shogi=lnsgkgsnl%2F1r5b1%2Fppppppppp%2F9%2F9%2F9%2FPPPPPPPPP%2F1B5R1%2FLNSGKGSNL%20b%20-%201` — shogi position (SFEN)
 
-Exactly one category query parameter is accepted. Inputs are normalized to a canonical URL shown on the result page.
+Exactly one category query parameter is accepted. The integer category was renamed from `number` to `integer` for strictness; legacy `?number=` URLs still resolve and show the canonical `?integer=` URL. Inputs are normalized to a canonical URL shown on the result page.
 
 ### Integer
 
-Prime factorization, primality, the neighboring primes (strictly below and above), divisor data (including the divisor list within the exact limit), exact pi(x) by sieve up to 10,000,000 with the x/ln x and x/(ln x - 1) approximations for comparison, Collatz steps and peak (up to 10^12), Goldbach partition count with first/last partitions (even, up to 10^6), the divisor median, and named classifications. Classifications are shown only when the number belongs to the class: prime, probable prime, composite, semiprime, squarefree, prime power, perfect, abundant, deficient, amicable (partner shown), Smith, twin prime, cousin prime, sexy prime, Sophie Germain prime, safe prime, perfect square, perfect cube, triangular, pentagonal, hexagonal, tetrahedral, square pyramidal, pronic, Fibonacci, Lucas, Catalan, Mersenne number, Mersenne prime, Fermat number, power of two, factorial, primorial, palindrome, Harshad, narcissistic, happy, Kaprekar, evil, odious, pernicious, polite. Definitions are fixed in `packages/domain/src/number.ts` and its tests.
+Prime factorization, primality, the neighboring primes (strictly below and above), divisor data (including the divisor list within the exact limit), exact pi(x) by sieve up to 10,000,000 with the x/ln x and x/(ln x - 1) approximations for comparison, Collatz steps and peak (up to 10^12), Goldbach partition count with first/last partitions (even, up to 10^6), the divisor median, prime gaps to the neighboring primes, the twin prime pair index (up to 10^7), bit length, popcount, trailing zero bits, hexadecimal digit count and sum, and named classifications. Classifications are shown only when the number belongs to the class: prime, probable prime, composite, semiprime, squarefree, prime power, perfect, abundant, deficient, amicable (partner shown), Smith, twin prime, cousin prime, sexy prime, Sophie Germain prime, safe prime, perfect square, perfect cube, triangular, pentagonal, hexagonal, tetrahedral, square pyramidal, pronic, Fibonacci, Lucas, Catalan, Mersenne number, Mersenne prime, Fermat number, power of two, factorial, primorial, palindrome, Harshad, narcissistic, happy, Kaprekar, evil, odious, pernicious, polite. Definitions are fixed in `packages/domain/src/integer.ts` and its tests.
 
 Factorization is bigint-based: trial division by primes below 1000, deterministic Miller-Rabin below 2^64 (7-base set), a 16-base strong probable-prime test above 2^64, and Pollard's rho (Brent) with a budget of 5,000,000 iterations. Measured on the development VM (2026-12-26):
 

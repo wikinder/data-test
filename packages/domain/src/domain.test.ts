@@ -5,13 +5,13 @@ import {
   daysFromCivil,
   parseColor,
   parseDate,
-  parseNumber,
+  parseInteger,
   rgbToHex,
 } from "./index";
 
-describe("parseNumber", () => {
+describe("parseInteger", () => {
   it("normalizes and factorizes", () => {
-    const result = parseNumber("00042");
+    const result = parseInteger("00042");
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.canonical).toBe("42");
@@ -28,12 +28,12 @@ describe("parseNumber", () => {
 
   it("rejects non-canonical syntax", () => {
     for (const input of ["", "+1", " 1", "1.0", "1e3", "--1"]) {
-      expect(parseNumber(input).ok).toBe(false);
+      expect(parseInteger(input).ok).toBe(false);
     }
   });
 
   it("factors beyond the old trial-division limit", () => {
-    const result = parseNumber("1000000000000000000000000000001");
+    const result = parseInteger("1000000000000000000000000000001");
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.primality).toBe("composite");
@@ -43,7 +43,7 @@ describe("parseNumber", () => {
   it("round-trips decimal integers", async () => {
     await fc.assert(
       fc.property(fc.bigInt({ min: -(10n ** 18n), max: 10n ** 18n }), (value) => {
-        const result = parseNumber(value.toString());
+        const result = parseInteger(value.toString());
         return (
           result.ok && result.value.value === value && result.value.canonical === value.toString()
         );
@@ -117,14 +117,14 @@ describe("parseColor", () => {
 
 describe("extended domain data", () => {
   it("computes digit sum, digital root, and exact square roots", () => {
-    const result = parseNumber("-144");
+    const result = parseInteger("-144");
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.digitSum).toBe(9);
     expect(result.value.digitalRoot).toBe(9);
     expect(result.value.isPerfectSquare).toBe(true);
     expect(result.value.squareRoot).toBe(12n);
-    const zero = parseNumber("0");
+    const zero = parseInteger("0");
     expect(zero.ok && zero.value.digitalRoot).toBe(0);
     expect(zero.ok && zero.value.squareRoot).toBe(0n);
   });
@@ -143,7 +143,7 @@ describe("extended domain data", () => {
   it("factorization reconstructs the value within the exact limit", async () => {
     await fc.assert(
       fc.property(fc.integer({ min: 2, max: 1_000_000 }), (value) => {
-        const result = parseNumber(String(value));
+        const result = parseInteger(String(value));
         if (!result.ok || result.value.primeFactors === null) return false;
         const product = result.value.primeFactors.reduce(
           (acc, { prime, exponent }) => acc * prime ** BigInt(exponent),

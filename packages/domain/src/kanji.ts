@@ -13,6 +13,10 @@ export interface KanjiData extends UnicodeData {
   readonly totalStrokes: number | null;
   readonly joyoYear: number | null;
   readonly gradeLevel: number | null;
+  /** Human label for gradeLevel: 小学校N年 (1-6), 中学校 (8), 人名用 (9/10). */
+  readonly gradeLabel: string | null;
+  /** Whether the kanji is in the joyo set (joyoYear present). */
+  readonly isJoyo: boolean;
   /** Unihan kTraditionalVariant (旧字体 direction from simplified/shinjitai). */
   readonly traditionalVariants: readonly string[];
   /** Unihan kSimplifiedVariant. */
@@ -113,9 +117,20 @@ export function parseKanji(input: string): Result<KanjiData> {
     totalStrokes: entry?.totalStrokes ?? null,
     joyoYear: entry?.joyoYear ?? null,
     gradeLevel: entry?.gradeLevel ?? null,
+    gradeLabel: gradeLabelOf(entry?.gradeLevel ?? null),
+    isJoyo: entry?.joyoYear != null,
     traditionalVariants: loadVariantTable().get(result.value.codePoint)?.[0] ?? [],
     simplifiedVariants: loadVariantTable().get(result.value.codePoint)?.[1] ?? [],
     semanticVariants: loadVariantTable().get(result.value.codePoint)?.[2] ?? [],
     zVariants: loadVariantTable().get(result.value.codePoint)?.[3] ?? [],
   });
+}
+
+/** Unihan kGradeLevel: 1-6 elementary grades, 8 junior high, 9/10 jinmeiyo. */
+function gradeLabelOf(gradeLevel: number | null): string | null {
+  if (gradeLevel === null) return null;
+  if (gradeLevel >= 1 && gradeLevel <= 6) return `小学校${gradeLevel}年`;
+  if (gradeLevel === 8) return "中学校";
+  if (gradeLevel === 9 || gradeLevel === 10) return "人名用漢字";
+  return null;
 }

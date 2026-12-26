@@ -5,7 +5,7 @@ import {
   nextPrime,
   parseChess,
   parseEmoji,
-  parseNumber,
+  parseInteger,
   parseShogi,
   parseUnicode,
   previousPrime,
@@ -16,7 +16,7 @@ import { unicodeName } from "./unicode-names";
 describe("integer factorization and primality", () => {
   it("factors balanced semiprimes far beyond trial division", () => {
     const semiprime = (1000000007n * 1000000009n).toString();
-    const result = parseNumber(semiprime);
+    const result = parseInteger(semiprime);
     expect(result.ok && result.value.primeFactors).toEqual([
       { prime: 1000000007n, exponent: 1 },
       { prime: 1000000009n, exponent: 1 },
@@ -36,7 +36,7 @@ describe("integer factorization and primality", () => {
     expect(nextPrime(42n)).toBe(43n);
     expect(previousPrime(2n)).toBeNull();
     expect(nextPrime(2n)).toBe(3n);
-    const result = parseNumber("1000000");
+    const result = parseInteger("1000000");
     expect(result.ok && result.value.previousPrime).toBe(999983n);
     expect(result.ok && result.value.nextPrime).toBe(1000003n);
   });
@@ -51,7 +51,7 @@ describe("integer factorization and primality", () => {
 });
 
 function classifications(input: string): readonly string[] {
-  const result = parseNumber(input);
+  const result = parseInteger(input);
   if (!result.ok) throw new Error(result.error);
   return result.value.classifications;
 }
@@ -73,7 +73,7 @@ describe("integer classifications", () => {
     expect(classifications("8")).toContain("deficient");
     expect(classifications("220")).toContain("amicable (with 284)");
     expect(classifications("284")).toContain("amicable (with 220)");
-    const result = parseNumber("220");
+    const result = parseInteger("220");
     expect(result.ok && result.value.amicablePartner).toBe(284n);
   });
 

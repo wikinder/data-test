@@ -4,7 +4,7 @@ import {
   parseChess,
   parseColor,
   parseDate,
-  parseNumber,
+  parseInteger,
   parseShogi,
   primePiExact,
   simulateColorVision,
@@ -25,7 +25,7 @@ describe("prime counting", () => {
   });
 
   it("approximations bracket the exact value at 1000", () => {
-    const result = parseNumber("1000");
+    const result = parseInteger("1000");
     if (!result.ok) throw new Error(result.error);
     expect(result.value.primePi).toBe(168);
     // 1000/ln(1000) = 144.76..., 1000/(ln(1000)-1) = 169.27...

@@ -104,3 +104,13 @@ caption {
     scroll-behavior: auto;
   }
 }
+
+.pod {
+  border: 1px solid currentColor;
+  padding: 1rem;
+  margin: 1rem 0;
+}
+
+.pod h3 {
+  margin-top: 0;
+}

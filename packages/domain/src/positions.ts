@@ -25,6 +25,13 @@ export interface ChessData {
   readonly status: "normal" | "check" | "checkmate" | "stalemate";
   /** Board-only symmetry: file mirror, and 180-degree rotation with colors swapped. */
   readonly symmetry: { readonly fileMirror: boolean; readonly rotationColorSwap: boolean };
+  /**
+   * Deterministic 64-bit Zobrist hash (hex) of board, side to move,
+   * castling rights, and en passant file. Keys are splitmix64 outputs
+   * from a fixed seed, so the hash is stable across runs and versions of
+   * this code; it is not Polyglot-compatible.
+   */
+  readonly zobristHash: string;
 }
 
 export interface ShogiData {
@@ -55,6 +62,11 @@ export interface ShogiData {
   readonly status: "normal" | "check" | "checkmate";
   /** Board+hands symmetry under 180-degree rotation with sides swapped. */
   readonly rotationSymmetric: boolean;
+  /**
+   * Deterministic 64-bit Zobrist-style hash (hex) of board, hands, and
+   * side to move; the move number is excluded so transpositions match.
+   */
+  readonly positionHash: string;
 }
 
 const CHESS_VALUES: Readonly<Record<string, number>> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -182,6 +194,7 @@ export function parseChess(input: string): Result<ChessData> {
         : sideInCheck
           ? "check"
           : "normal",
+    zobristHash: chessZobrist(board, side, castling, enPassant),
     symmetry: {
       fileMirror: board.every((piece, i) => {
         const x = i % 8;
@@ -657,6 +670,7 @@ export function parseShogi(input: string): Result<ShogiData> {
     legalMoves: shogiMoves.map((move) => move.notation).toSorted(),
     boardDiagram: shogiDiagram(board),
     status: legalMoveCount === 0 ? "checkmate" : sideInCheck ? "check" : "normal",
+    positionHash: shogiHash(board, handCounts, senteToMove),
     rotationSymmetric:
       board.every((piece, i) => {
         const opposite = board[80 - i];
@@ -1018,4 +1032,78 @@ function shogiDiagram(board: ShogiBoard): string {
     rows.push(`${row}${"一二三四五六七八九"[y]}`);
   }
   return rows.join("\n");
+}
+
+const MASK64 = (1n << 64n) - 1n;
+
+/** splitmix64 stream from a fixed seed: deterministic Zobrist keys. */
+function splitmix64(seed: bigint): () => bigint {
+  let state = seed & MASK64;
+  return () => {
+    state = (state + 0x9e3779b97f4a7c15n) & MASK64;
+    let z = state;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  };
+}
+
+function hashHex(hash: bigint): string {
+  return hash.toString(16).padStart(16, "0");
+}
+
+const CHESS_PIECES = "PNBRQKpnbrqk";
+
+function chessZobrist(
+  board: ChessBoard,
+  side: string,
+  castling: string,
+  enPassant: string,
+): string {
+  const next = splitmix64(0x646174612d636865n); // "data-che"
+  const pieceSquare = Array.from({ length: 12 * 64 }, () => next());
+  const sideKey = next();
+  const castlingKeys = Array.from({ length: 4 }, () => next());
+  const enPassantKeys = Array.from({ length: 8 }, () => next());
+  let hash = 0n;
+  board.forEach((piece, square) => {
+    if (piece === null || piece === undefined) return;
+    hash ^= pieceSquare[CHESS_PIECES.indexOf(piece) * 64 + square]!;
+  });
+  if (side === "b") hash ^= sideKey;
+  "KQkq".split("").forEach((right, i) => {
+    if (castling.includes(right)) hash ^= castlingKeys[i]!;
+  });
+  if (enPassant !== "-") hash ^= enPassantKeys[enPassant.charCodeAt(0) - 97]!;
+  return hashHex(hash);
+}
+
+function shogiHash(
+  board: ShogiBoard,
+  handCounts: ReadonlyMap<string, { sente: number; gote: number }>,
+  senteToMove: boolean,
+): string {
+  const next = splitmix64(0x646174612d73686fn); // "data-sho"
+  // Board keys: 8 piece types (PLNSGBRK) x promoted x side x 81 squares.
+  const boardKeys = Array.from({ length: 8 * 2 * 2 * 81 }, () => next());
+  // Hand keys: 7 types x side x count up to 18.
+  const handKeys = Array.from({ length: 7 * 2 * 19 }, () => next());
+  const sideKey = next();
+  let hash = 0n;
+  board.forEach((piece, square) => {
+    if (piece === null || piece === undefined) return;
+    const index =
+      (("PLNSGBRK".indexOf(piece.type) * 2 + (piece.promoted ? 1 : 0)) * 2 +
+        (piece.sente ? 0 : 1)) *
+        81 +
+      square;
+    hash ^= boardKeys[index]!;
+  });
+  for (const [piece, counts] of handCounts) {
+    if (counts.sente > 0)
+      hash ^= handKeys[("PLNSGBRK".indexOf(piece) * 2 + 0) * 19 + counts.sente]!;
+    if (counts.gote > 0) hash ^= handKeys[("PLNSGBRK".indexOf(piece) * 2 + 1) * 19 + counts.gote]!;
+  }
+  if (!senteToMove) hash ^= sideKey;
+  return hashHex(hash);
 }

@@ -1,6 +1,6 @@
 import { err, ok, type Result } from "./result";
 
-export const NUMBER_MAX_DIGITS = 1000;
+export const INTEGER_MAX_DIGITS = 1000;
 /**
  * Factorization budget, in Pollard rho iterations. Trial division by the
  * primes below 1000 runs first, then deterministic Miller-Rabin decides
@@ -10,14 +10,14 @@ export const NUMBER_MAX_DIGITS = 1000;
  * to about 10^28. Beyond the budget the factorization is reported as not
  * computed instead of guessing. Measured timings are in the README.
  */
-export const NUMBER_FACTOR_BUDGET = 5_000_000;
-export const NUMBER_DIVISOR_LIMIT = 1_000_000n;
+export const INTEGER_FACTOR_BUDGET = 5_000_000;
+export const INTEGER_DIVISOR_LIMIT = 1_000_000n;
 /** Neighboring-prime search examines at most this many odd candidates. */
-export const NUMBER_NEIGHBOR_BUDGET = 100_000;
+export const INTEGER_NEIGHBOR_BUDGET = 100_000;
 
 export type Primality = "prime" | "composite" | "probable-prime" | "neither";
 
-export interface NumberData {
+export interface IntegerData {
   readonly canonical: string;
   readonly value: bigint;
   readonly sign: "negative" | "zero" | "positive";
@@ -46,7 +46,7 @@ export interface NumberData {
   /** Named classifications the number belongs to; non-members are omitted. */
   readonly classifications: readonly string[];
   readonly amicablePartner: bigint | null;
-  /** Exact pi(x) by sieve, for 0 <= x <= NUMBER_PRIME_PI_LIMIT. */
+  /** Exact pi(x) by sieve, for 0 <= x <= INTEGER_PRIME_PI_LIMIT. */
   readonly primePi: number | null;
   /** x / ln x, the prime number theorem approximation of pi(x). */
   readonly primePiApprox: number | null;
@@ -62,19 +62,40 @@ export interface NumberData {
   } | null;
   /** Median of the divisor list when the list itself is computed. */
   readonly divisorMedian: number | null;
+  /** Gaps to the neighboring primes: value - previous, next - value. */
+  readonly primeGapBelow: bigint | null;
+  readonly primeGapAbove: bigint | null;
+  /**
+   * When the value belongs to a twin prime pair (p, p + 2) with
+   * p + 2 <= INTEGER_TWIN_LIMIT, the 1-based index of that pair among all
+   * twin pairs ordered by p. Null otherwise.
+   */
+  readonly twinPrimeIndex: number | null;
+  /** Bit length of the absolute value (0 for zero). */
+  readonly bitLength: number;
+  /** Population count of the absolute value in binary. */
+  readonly popcount: number;
+  /** Trailing zero bits of the absolute value; null for zero. */
+  readonly trailingZeroBits: number | null;
+  /** Hexadecimal digit count of the absolute value. */
+  readonly hexadecimalDigits: number;
+  /** Sum of hexadecimal digits of the absolute value. */
+  readonly hexadecimalDigitSum: number;
 }
 
-export const NUMBER_PRIME_PI_LIMIT = 10_000_000;
+export const INTEGER_TWIN_LIMIT = 10_000_000;
+
+export const INTEGER_PRIME_PI_LIMIT = 10_000_000;
 
 const INTEGER_PATTERN = /^-?\d+$/;
 
-export function parseNumber(input: string): Result<NumberData> {
+export function parseInteger(input: string): Result<IntegerData> {
   if (!INTEGER_PATTERN.test(input)) {
     return err("Expected a decimal integer without spaces, plus sign, or exponent.");
   }
   const digits = input.startsWith("-") ? input.slice(1) : input;
-  if (digits.length > NUMBER_MAX_DIGITS) {
-    return err(`Expected at most ${NUMBER_MAX_DIGITS} decimal digits.`);
+  if (digits.length > INTEGER_MAX_DIGITS) {
+    return err(`Expected at most ${INTEGER_MAX_DIGITS} decimal digits.`);
   }
   const value = BigInt(input);
   const absolute = value < 0n ? -value : value;
@@ -83,6 +104,8 @@ export function parseNumber(input: string): Result<NumberData> {
   const divisorCount = factors === null ? null : countDivisors(factors);
   const divisorSum = factors === null ? null : sumDivisors(factors);
   const triangularIndex = triangularIndexOf(absolute);
+  const previous = previousPrime(value);
+  const next = nextPrime(value);
   return ok({
     canonical: value.toString(),
     value,
@@ -94,10 +117,10 @@ export function parseNumber(input: string): Result<NumberData> {
     hexadecimal: formatSignedBase(value, 16),
     primality,
     isPrime: primality === null ? null : primality === "prime",
-    previousPrime: previousPrime(value),
-    nextPrime: nextPrime(value),
+    previousPrime: previous,
+    nextPrime: next,
     primeFactors: factors,
-    divisors: absolute <= NUMBER_DIVISOR_LIMIT ? divisors(absolute) : null,
+    divisors: absolute <= INTEGER_DIVISOR_LIMIT ? divisors(absolute) : null,
     divisorCount,
     divisorSum,
     totient: factors === null ? null : totient(absolute, factors),
@@ -124,6 +147,17 @@ export function parseNumber(input: string): Result<NumberData> {
     collatz: collatzOf(value),
     goldbach: goldbachOf(value),
     divisorMedian: divisorMedianOf(absolute),
+    primeGapBelow: previous === null ? null : value - previous,
+    primeGapAbove: next === null ? null : next - value,
+    twinPrimeIndex: twinPrimeIndexOf(value),
+    bitLength: absolute === 0n ? 0 : absolute.toString(2).length,
+    popcount: popcountOf(absolute),
+    trailingZeroBits: trailingZeroBitsOf(absolute),
+    hexadecimalDigits: absolute.toString(16).length,
+    hexadecimalDigitSum: [...absolute.toString(16)].reduce(
+      (acc, ch) => acc + Number.parseInt(ch, 16),
+      0,
+    ),
   });
 }
 
@@ -151,7 +185,7 @@ export function previousPrime(value: bigint): bigint | null {
   let candidate = value - 1n;
   if (candidate === 2n) return 2n;
   if (candidate % 2n === 0n) candidate -= 1n;
-  for (let i = 0; i < NUMBER_NEIGHBOR_BUDGET && candidate >= 3n; i += 1) {
+  for (let i = 0; i < INTEGER_NEIGHBOR_BUDGET && candidate >= 3n; i += 1) {
     if (isPrimeForSearch(candidate)) return candidate;
     candidate -= 2n;
   }
@@ -163,16 +197,16 @@ export function nextPrime(value: bigint): bigint | null {
   if (value < 2n) return 2n;
   let candidate = value + 1n;
   if (candidate % 2n === 0n) candidate += 1n;
-  for (let i = 0; i < NUMBER_NEIGHBOR_BUDGET; i += 1) {
+  for (let i = 0; i < INTEGER_NEIGHBOR_BUDGET; i += 1) {
     if (isPrimeForSearch(candidate)) return candidate;
     candidate += 2n;
   }
   return null;
 }
 
-/** Exact pi(x) by sieve of Eratosthenes within NUMBER_PRIME_PI_LIMIT. */
+/** Exact pi(x) by sieve of Eratosthenes within INTEGER_PRIME_PI_LIMIT. */
 export function primePiExact(value: bigint): number | null {
-  if (value < 0n || value > BigInt(NUMBER_PRIME_PI_LIMIT)) return null;
+  if (value < 0n || value > BigInt(INTEGER_PRIME_PI_LIMIT)) return null;
   const limit = Number(value);
   if (limit < 2) return 0;
   const composite = new Uint8Array(limit + 1);
@@ -200,12 +234,12 @@ function primePiApproxOf(value: bigint, legendre: boolean): number | null {
   return denominator > 0 ? x / denominator : null;
 }
 
-export const NUMBER_COLLATZ_LIMIT = 1_000_000_000_000n;
-export const NUMBER_GOLDBACH_LIMIT = 1_000_000;
+export const INTEGER_COLLATZ_LIMIT = 1_000_000_000_000n;
+export const INTEGER_GOLDBACH_LIMIT = 1_000_000;
 
 /** Collatz trajectory length to 1 and its peak; null outside 1..10^12. */
-export function collatzOf(value: bigint): NumberData["collatz"] {
-  if (value < 1n || value > NUMBER_COLLATZ_LIMIT) return null;
+export function collatzOf(value: bigint): IntegerData["collatz"] {
+  if (value < 1n || value > INTEGER_COLLATZ_LIMIT) return null;
   let current = value;
   let peak = value;
   let steps = 0;
@@ -218,8 +252,8 @@ export function collatzOf(value: bigint): NumberData["collatz"] {
 }
 
 /** Goldbach partition count by sieve; null unless even and 4..10^6. */
-export function goldbachOf(value: bigint): NumberData["goldbach"] {
-  if (value < 4n || value > BigInt(NUMBER_GOLDBACH_LIMIT) || value % 2n !== 0n) return null;
+export function goldbachOf(value: bigint): IntegerData["goldbach"] {
+  if (value < 4n || value > BigInt(INTEGER_GOLDBACH_LIMIT) || value % 2n !== 0n) return null;
   const x = Number(value);
   const composite = new Uint8Array(x + 1);
   composite[0] = composite[1] = 1;
@@ -239,7 +273,7 @@ export function goldbachOf(value: bigint): NumberData["goldbach"] {
 }
 
 function divisorMedianOf(absolute: bigint): number | null {
-  if (absolute === 0n || absolute > NUMBER_DIVISOR_LIMIT) return null;
+  if (absolute === 0n || absolute > INTEGER_DIVISOR_LIMIT) return null;
   const list = divisors(absolute);
   const mid = Math.floor(list.length / 2);
   return list.length % 2 === 1
@@ -331,7 +365,7 @@ const SMALL_PRIMES: readonly bigint[] = (() => {
  */
 export function factorize(value: bigint): readonly { prime: bigint; exponent: number }[] | null {
   if (value < 2n) return [];
-  const budget = { remaining: NUMBER_FACTOR_BUDGET };
+  const budget = { remaining: INTEGER_FACTOR_BUDGET };
   const found: bigint[] = [];
   if (!split(value, found, budget)) return null;
   found.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -746,4 +780,46 @@ export function amicablePartnerOf(
   const partnerFactors = factorize(partner);
   if (partnerFactors === null) return null;
   return sumDivisors(partnerFactors) - partner === value ? partner : null;
+}
+
+function popcountOf(absolute: bigint): number {
+  let count = 0;
+  let rest = absolute;
+  while (rest > 0n) {
+    count += Number(rest & 1n);
+    rest >>= 1n;
+  }
+  return count;
+}
+
+function trailingZeroBitsOf(absolute: bigint): number | null {
+  if (absolute === 0n) return null;
+  let count = 0;
+  let rest = absolute;
+  while ((rest & 1n) === 0n) {
+    count += 1;
+    rest >>= 1n;
+  }
+  return count;
+}
+
+/**
+ * 1-based index of the twin prime pair containing value, counting pairs
+ * (p, p + 2) by sieve up to INTEGER_TWIN_LIMIT. Both members of a pair
+ * share the same index.
+ */
+export function twinPrimeIndexOf(value: bigint): number | null {
+  if (value < 3n || value > BigInt(INTEGER_TWIN_LIMIT)) return null;
+  const x = Number(value);
+  const limit = Math.min(x + 2, INTEGER_TWIN_LIMIT);
+  const composite = new Uint8Array(limit + 1);
+  composite[0] = composite[1] = 1;
+  for (let p = 2; p * p <= limit; p += 1)
+    if (composite[p] === 0) for (let m = p * p; m <= limit; m += p) composite[m] = 1;
+  const isPrime = (n: number) => n >= 2 && n <= limit && composite[n] === 0;
+  if (!isPrime(x) || !(isPrime(x - 2) || isPrime(x + 2))) return null;
+  const lower = isPrime(x - 2) ? x - 2 : x;
+  let index = 0;
+  for (let p = 3; p <= lower; p += 2) if (isPrime(p) && isPrime(p + 2)) index += 1;
+  return index;
 }

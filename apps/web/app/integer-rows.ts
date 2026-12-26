@@ -1,4 +1,4 @@
-import { parseNumber } from "@wikinder/domain";
+import { parseInteger } from "@wikinder/domain";
 
 export type Row = readonly [string, string];
 
@@ -6,6 +6,7 @@ export type Described =
   | {
       ok: true;
       title: string;
+      interpretation: string;
       canonicalQueryValue: string;
       rows: readonly Row[];
       swatch?: string;
@@ -17,8 +18,8 @@ export type Described =
  * does not include the factorization code; this module is loaded by the
  * number Web Worker (and only as a fallback on the main thread).
  */
-export function describeNumber(input: string): Described {
-  const result = parseNumber(input);
+export function describeInteger(input: string): Described {
+  const result = parseInteger(input);
   if (!result.ok) return result;
   const d = result.value;
   const rows: Row[] = [
@@ -31,6 +32,14 @@ export function describeNumber(input: string): Described {
     ["Binary", d.binary],
     ["Octal", d.octal],
     ["Hexadecimal", d.hexadecimal],
+    ["Bit length", String(d.bitLength)],
+    ["Popcount", String(d.popcount)],
+    [
+      "Trailing zero bits",
+      d.trailingZeroBits === null ? "none (zero)" : String(d.trailingZeroBits),
+    ],
+    ["Hexadecimal digits", String(d.hexadecimalDigits)],
+    ["Hexadecimal digit sum", String(d.hexadecimalDigitSum)],
     ["Primality", d.primality ?? "not computed"],
     ["Previous prime", d.previousPrime?.toString() ?? "none"],
     ["Next prime", d.nextPrime?.toString() ?? "not computed within budget"],
@@ -43,6 +52,9 @@ export function describeNumber(input: string): Described {
           : d.primeFactors.map(({ prime, exponent }) => `${prime}^${exponent}`).join(" × "),
     ],
   ];
+  if (d.primeGapBelow !== null) rows.push(["Prime gap below", d.primeGapBelow.toString()]);
+  if (d.primeGapAbove !== null) rows.push(["Prime gap above", d.primeGapAbove.toString()]);
+  if (d.twinPrimeIndex !== null) rows.push(["Twin prime pair index", String(d.twinPrimeIndex)]);
   if (d.classifications.length > 0) rows.push(["Classifications", d.classifications.join(", ")]);
   if (d.divisorCount !== null) rows.push(["Divisor count", d.divisorCount.toString()]);
   if (d.divisorSum !== null) rows.push(["Divisor sum", d.divisorSum.toString()]);
@@ -78,5 +90,11 @@ export function describeNumber(input: string): Described {
         ? "infinitely many"
         : d.divisors.join(", "),
   ]);
-  return { ok: true, title: `Integer ${d.canonical}`, canonicalQueryValue: d.canonical, rows };
+  return {
+    ok: true,
+    title: `Integer ${d.canonical}`,
+    interpretation: `integer ${d.canonical}`,
+    canonicalQueryValue: d.canonical,
+    rows,
+  };
 }

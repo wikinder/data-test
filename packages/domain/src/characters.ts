@@ -2,6 +2,8 @@ import { err, ok, type Result } from "./result";
 
 export interface UnicodeData {
   readonly canonical: string;
+  /** Canonical URL parameter: bare uppercase hex, e.g. "3106C". */
+  readonly queryValue: string;
   readonly character: string;
   readonly codePoint: number;
   readonly plane: string;
@@ -40,6 +42,11 @@ export interface EmojiData {
   readonly isTagFlag: boolean;
   readonly utf8Bytes: number;
   readonly utf16Units: number;
+  /**
+   * The five skin-tone variants (U+1F3FB..U+1F3FF applied to the first
+   * modifier base), when the emoji has a modifier base. Empty otherwise.
+   */
+  readonly skinToneVariations: readonly string[];
 }
 
 const BLOCKS: readonly (readonly [number, number, string])[] = [
@@ -87,7 +94,10 @@ const BLOCKS: readonly (readonly [number, number, string])[] = [
   [0x1f900, 0x1f9ff, "Supplemental Symbols and Pictographs"],
   [0x1fa70, 0x1faff, "Symbols and Pictographs Extended-A"],
   [0x20000, 0x2a6df, "CJK Unified Ideographs Extension B"],
-  [0x2a700, 0x2ebef, "CJK Unified Ideographs Extensions C-I"],
+  [0x2a700, 0x2ebef, "CJK Unified Ideographs Extensions C-F"],
+  [0x2ebf0, 0x2ee5f, "CJK Unified Ideographs Extension I"],
+  [0x30000, 0x3134f, "CJK Unified Ideographs Extension G"],
+  [0x31350, 0x323af, "CJK Unified Ideographs Extension H"],
   [0xe0000, 0xe007f, "Tags"],
   [0xe0100, 0xe01ef, "Variation Selectors Supplement"],
 ];
@@ -166,10 +176,14 @@ const PROPERTIES = [
 
 export function isKanjiCodePoint(codePoint: number): boolean {
   return (
-    (codePoint >= 0x3400 && codePoint <= 0x4dbf) ||
-    (codePoint >= 0x4e00 && codePoint <= 0x9fff) ||
-    (codePoint >= 0xf900 && codePoint <= 0xfaff) ||
-    (codePoint >= 0x20000 && codePoint <= 0x2ebef) ||
+    (codePoint >= 0x3400 && codePoint <= 0x4dbf) || // Extension A
+    (codePoint >= 0x4e00 && codePoint <= 0x9fff) || // Unified
+    (codePoint >= 0xf900 && codePoint <= 0xfaff) || // Compatibility
+    (codePoint >= 0x20000 && codePoint <= 0x2a6df) || // Extension B
+    (codePoint >= 0x2a700 && codePoint <= 0x2ebef) || // Extensions C-F
+    (codePoint >= 0x2ebf0 && codePoint <= 0x2ee5f) || // Extension I
+    (codePoint >= 0x30000 && codePoint <= 0x3134f) || // Extension G
+    (codePoint >= 0x31350 && codePoint <= 0x323af) || // Extension H
     codePoint === 0x3005 ||
     codePoint === 0x3007
   );
@@ -180,7 +194,10 @@ function formatCodePoint(codePoint: number): string {
 }
 
 export function parseUnicode(input: string): Result<UnicodeData> {
-  const match = /^u\+([0-9a-fA-F]{4,6})$/i.exec(input);
+  // Accept U+XXXX, bare hexadecimal (the canonical URL form, e.g. 3106C),
+  // or the character itself. Bare hex needs at least 4 digits so short
+  // inputs stay unambiguous.
+  const match = /^(?:u\+)?([0-9a-fA-F]{4,6})$/i.exec(input);
   let character: string;
   if (match?.[1]) {
     const codePoint = Number.parseInt(match[1], 16);
@@ -205,6 +222,7 @@ export function parseUnicode(input: string): Result<UnicodeData> {
   const properties = PROPERTIES.filter((name) => new RegExp(`^\\p{${name}}$`, "u").test(character));
   return ok({
     canonical: formatCodePoint(codePoint),
+    queryValue: codePoint.toString(16).toUpperCase().padStart(4, "0"),
     character,
     codePoint,
     plane:
@@ -284,5 +302,29 @@ export function parseEmoji(input: string): Result<EmojiData> {
     isTagFlag: codePoints.some((cp) => cp >= 0xe0020 && cp <= 0xe007f),
     utf8Bytes: new TextEncoder().encode(input).length,
     utf16Units: input.length,
+    skinToneVariations: skinToneVariationsOf(codePoints),
   });
+}
+
+const SKIN_TONES = [0x1f3fb, 0x1f3fc, 0x1f3fd, 0x1f3fe, 0x1f3ff] as const;
+
+/**
+ * Applies each skin tone modifier after the first Emoji_Modifier_Base,
+ * replacing an existing modifier when present. Sequences without a
+ * modifier base (flags, keycaps, objects) yield no variations.
+ */
+function skinToneVariationsOf(codePoints: readonly number[]): string[] {
+  const baseIndex = codePoints.findIndex((cp) =>
+    /^\p{Emoji_Modifier_Base}$/u.test(String.fromCodePoint(cp)),
+  );
+  if (baseIndex === -1) return [];
+  const withoutModifier = codePoints.filter((cp) => !SKIN_TONES.includes(cp as never));
+  const insertAt = Math.min(baseIndex + 1, withoutModifier.length);
+  return SKIN_TONES.map((tone) =>
+    String.fromCodePoint(
+      ...withoutModifier.slice(0, insertAt),
+      tone,
+      ...withoutModifier.slice(insertAt),
+    ),
+  );
 }

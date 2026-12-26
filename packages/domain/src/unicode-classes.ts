@@ -1,3 +1,4 @@
+import { AGE_RANGES, BLOCK_RANGES } from "./unicode-age-blocks-data";
 import { BIDI_RANGES, CCC_RANGES } from "./unicode-classes-data";
 
 export interface UnicodeClasses {
@@ -5,6 +6,16 @@ export interface UnicodeClasses {
   readonly bidiClass: string;
   /** Canonical combining class; 0 is Not_Reordered. */
   readonly combiningClass: number;
+  /** Unicode version that first assigned the code point; null if unassigned. */
+  readonly age: string | null;
+  /** Full UCD block: name, inclusive range, size, offset within the block. */
+  readonly block: {
+    readonly name: string;
+    readonly start: number;
+    readonly end: number;
+    readonly size: number;
+    readonly offset: number;
+  } | null;
 }
 
 function lookup(
@@ -29,8 +40,20 @@ function lookup(
  * stored in the table; combining class defaults to 0.
  */
 export function unicodeClasses(codePoint: number): UnicodeClasses {
+  const blockRange = BLOCK_RANGES.find(([start, end]) => codePoint >= start && codePoint <= end);
   return {
     bidiClass: lookup(BIDI_RANGES, codePoint) ?? "L",
     combiningClass: Number(lookup(CCC_RANGES, codePoint) ?? "0"),
+    age: lookup(AGE_RANGES, codePoint),
+    block:
+      blockRange === undefined
+        ? null
+        : {
+            name: blockRange[2],
+            start: blockRange[0],
+            end: blockRange[1],
+            size: blockRange[1] - blockRange[0] + 1,
+            offset: codePoint - blockRange[0],
+          },
   };
 }

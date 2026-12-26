@@ -11,15 +11,15 @@ import {
   type UnicodeData,
 } from "@wikinder/domain";
 import { Suspense, useEffect, useRef, useState } from "react";
-import type { Described, Row } from "./number-rows";
+import type { Described, Row } from "./integer-rows";
 import { useSearchParams } from "next/navigation";
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
-type Category = "number" | "date" | "color" | "unicode" | "kanji" | "emoji" | "chess" | "shogi";
+type Category = "integer" | "date" | "color" | "unicode" | "kanji" | "emoji" | "chess" | "shogi";
 
 const CATEGORIES: readonly Category[] = [
-  "number",
+  "integer",
   "date",
   "color",
   "unicode",
@@ -30,10 +30,10 @@ const CATEGORIES: readonly Category[] = [
 ];
 
 const FORMS: readonly { category: Category; label: string; placeholder: string }[] = [
-  { category: "number", label: "Integer", placeholder: "42" },
+  { category: "integer", label: "Integer", placeholder: "42" },
   { category: "date", label: "Date", placeholder: "1970-01-01" },
   { category: "color", label: "Color code", placeholder: "ff0000" },
-  { category: "unicode", label: "Unicode character", placeholder: "U+3042" },
+  { category: "unicode", label: "Unicode character", placeholder: "3042" },
   { category: "kanji", label: "Kanji", placeholder: "漢" },
   { category: "emoji", label: "Emoji", placeholder: "🍣" },
   {
@@ -49,10 +49,10 @@ const FORMS: readonly { category: Category; label: string; placeholder: string }
 ];
 
 const EXAMPLES: readonly string[] = [
-  "/?number=42",
+  "/?integer=42",
   "/?date=1970-01-01",
   "/?color=ff0000",
-  "/?unicode=U%2B3042",
+  "/?unicode=3042",
   "/?kanji=%E6%BC%A2",
   "/?emoji=%F0%9F%8D%A3",
   "/?chess=rnbqkbnr%2Fpppppppp%2F8%2F8%2F8%2F8%2FPPPPPPPP%2FRNBQKBNR%20w%20KQkq%20-%200%201",
@@ -75,7 +75,15 @@ export default function Page() {
 
 function DataPage() {
   const searchParams = useSearchParams();
-  const present = CATEGORIES.filter((category) => searchParams.has(category));
+  // Legacy alias: ?number= was renamed to ?integer= for strictness; old
+  // URLs keep working and the canonical URL shown uses integer.
+  const present = CATEGORIES.filter(
+    (category) =>
+      searchParams.has(category) || (category === "integer" && searchParams.has("number")),
+  );
+  const inputFor = (category: Category): string =>
+    searchParams.get(category) ??
+    (category === "integer" ? (searchParams.get("number") ?? "") : "");
 
   const firstInput = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
@@ -103,20 +111,35 @@ function DataPage() {
         <p>Foundational, calculable data for regular inputs.</p>
       </header>
 
-      <section aria-label="Categories" className="forms">
-        {FORMS.map((form, index) => (
-          <CategoryForm
-            key={form.category}
-            {...form}
-            inputRef={index === 0 ? firstInput : undefined}
-          />
-        ))}
-      </section>
+      {present.length === 1 ? (
+        // Detail page: only this category's input box. The full list of
+        // category inputs belongs to the top page alone.
+        <section aria-label="Category" className="forms">
+          {FORMS.filter((form) => form.category === present[0]).map((form) => (
+            <CategoryForm
+              key={form.category}
+              {...form}
+              defaultValue={inputFor(form.category)}
+              inputRef={firstInput}
+            />
+          ))}
+        </section>
+      ) : (
+        <section aria-label="Categories" className="forms">
+          {FORMS.map((form, index) => (
+            <CategoryForm
+              key={form.category}
+              {...form}
+              inputRef={index === 0 ? firstInput : undefined}
+            />
+          ))}
+        </section>
+      )}
 
       {present.length > 1 ? (
         <ErrorPanel message={`Specify exactly one category: ${CATEGORIES.join(", ")}.`} />
       ) : present.length === 1 ? (
-        <ResultPanel category={present[0]!} input={searchParams.get(present[0]!) ?? ""} />
+        <ResultPanel category={present[0]!} input={inputFor(present[0]!)} />
       ) : (
         <section>
           <h2>Examples</h2>
@@ -138,11 +161,13 @@ function CategoryForm({
   label,
   placeholder,
   inputRef,
+  defaultValue,
 }: {
   category: Category;
   label: string;
   placeholder: string;
   inputRef?: React.RefObject<HTMLInputElement | null> | undefined;
+  defaultValue?: string | undefined;
 }) {
   return (
     <form action={`${BASE_PATH}/`} method="get" aria-label={label}>
@@ -152,11 +177,12 @@ function CategoryForm({
           id={category}
           name={category}
           placeholder={placeholder}
+          defaultValue={defaultValue}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
           enterKeyHint="search"
-          inputMode={category === "number" ? "numeric" : "text"}
+          inputMode={category === "integer" ? "numeric" : "text"}
           ref={inputRef}
         />
         <button type="submit" aria-label={`Show ${label}`}>
@@ -170,7 +196,10 @@ function CategoryForm({
 function ResultPanel({ category, input }: { category: Category; input: string }) {
   const [asyncResult, setAsyncResult] = useState<Described | null>(null);
   const needsAsync =
-    category === "number" || category === "kanji" || category === "unicode" || category === "emoji";
+    category === "integer" ||
+    category === "kanji" ||
+    category === "unicode" ||
+    category === "emoji";
 
   useEffect(() => {
     if (!needsAsync) return;
@@ -179,22 +208,22 @@ function ResultPanel({ category, input }: { category: Category; input: string })
     const finish = (result: Described) => {
       if (!cancelled) setAsyncResult(result);
     };
-    if (category === "number") {
+    if (category === "integer") {
       // Factorization runs in a Web Worker so a hard input cannot freeze
       // the page; fall back to a lazy main-thread import if Workers fail.
       let worker: Worker | null = null;
       try {
-        worker = new Worker(new URL("./number-worker.ts", import.meta.url), { type: "module" });
+        worker = new Worker(new URL("./integer-worker.ts", import.meta.url), { type: "module" });
         worker.addEventListener("message", (event: MessageEvent<Described>) => finish(event.data));
         worker.addEventListener("error", () => {
           worker?.terminate();
-          void import("./number-rows").then((m) => finish(m.describeNumber(input)));
+          void import("./integer-rows").then((m) => finish(m.describeInteger(input)));
         });
         // Worker.postMessage has no targetOrigin parameter.
         // oxlint-disable-next-line unicorn/require-post-message-target-origin
         worker.postMessage(input);
       } catch {
-        void import("./number-rows").then((m) => finish(m.describeNumber(input)));
+        void import("./integer-rows").then((m) => finish(m.describeInteger(input)));
       }
       return () => {
         cancelled = true;
@@ -237,32 +266,339 @@ function ResultPanel({ category, input }: { category: Category; input: string })
     );
   if (!result.ok) return <ErrorPanel message={result.error} />;
   const canonicalHref = `${BASE_PATH}/?${category}=${encodeURIComponent(result.canonicalQueryValue)}`;
+  const pods = groupIntoPods(category, result.rows);
   return (
     <section aria-live="polite">
       <h2>{result.title}</h2>
-      <p>
-        Canonical URL: <a href={canonicalHref}>{canonicalHref}</a>
-      </p>
-      {result.swatch ? (
-        <div
-          className="swatch"
-          style={{ backgroundColor: result.swatch }}
-          aria-label={`Color swatch ${result.swatch}`}
-        />
-      ) : null}
-      <table>
-        <caption>{result.title}</caption>
-        <tbody>
-          {result.rows.map(([name, value]) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              <td>{value}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <section className="pod" aria-label="Input interpretation">
+        <h3>Input interpretation</h3>
+        <p>{result.interpretation}</p>
+        <p>
+          Canonical URL: <a href={canonicalHref}>{canonicalHref}</a>
+        </p>
+        {result.swatch ? (
+          <div
+            className="swatch"
+            style={{ backgroundColor: result.swatch }}
+            aria-label={`Color swatch ${result.swatch}`}
+          />
+        ) : null}
+      </section>
+      {pods.map((pod) => (
+        <section key={pod.title} className="pod" aria-label={pod.title}>
+          <h3>{pod.title}</h3>
+          <table>
+            <caption>{pod.title}</caption>
+            <tbody>
+              {pod.rows.map(([name, value]) => (
+                <tr key={name}>
+                  <th scope="row">{name}</th>
+                  <td>{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ))}
     </section>
   );
+}
+
+/**
+ * Wolfram Alpha-style structure: the input interpretation first, then
+ * results grouped into meaningful pods. Row names not listed for a
+ * category fall into a trailing "Properties" pod, so new rows never
+ * disappear when the domain grows.
+ */
+const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]])[]> = {
+  integer: [
+    [
+      "Prime factorization",
+      [
+        "Prime factors",
+        "Primality",
+        "Previous prime",
+        "Next prime",
+        "Prime gap below",
+        "Prime gap above",
+        "Twin prime pair index",
+      ],
+    ],
+    ["Classifications", ["Classifications", "Amicable partner", "Abundance"]],
+    [
+      "Divisors",
+      ["Divisor count", "Divisor sum", "Divisor median", "Euler totient", "Möbius", "Divisors"],
+    ],
+    [
+      "Representations",
+      [
+        "Binary",
+        "Octal",
+        "Hexadecimal",
+        "Bit length",
+        "Popcount",
+        "Trailing zero bits",
+        "Hexadecimal digits",
+        "Hexadecimal digit sum",
+        "Decimal digits",
+        "Digit sum",
+        "Digital root",
+      ],
+    ],
+    [
+      "Prime counting",
+      ["pi(x) exact", "pi(x) approx x/ln x", "pi(x) / (x/ln x)", "pi(x) approx x/(ln x - 1)"],
+    ],
+    [
+      "Sequences",
+      ["Collatz steps to 1", "Collatz peak", "Goldbach partitions", "Goldbach first / last"],
+    ],
+  ],
+  date: [
+    [
+      "Calendar",
+      [
+        "Weekday",
+        "Weekend",
+        "Month",
+        "Leap year",
+        "Day of year",
+        "Ordinal date",
+        "Days in month",
+        "Quarter",
+        "Week of month",
+        "Century",
+        "Days remaining in month",
+        "Days remaining in year",
+        "Previous day",
+        "Next day",
+      ],
+    ],
+    [
+      "Japanese calendar",
+      [
+        "Japanese holiday",
+        "Japanese era",
+        "Sexagenary year (干支)",
+        "Sexagenary day (干支)",
+        "Lunar date (旧暦)",
+        "Solar term (二十四節気)",
+      ],
+    ],
+    [
+      "Day counts",
+      [
+        "Unix epoch days",
+        "Julian day number",
+        "Julian date (00:00 UTC)",
+        "Julian date (12:00 UTC)",
+        "Modified Julian day",
+        "Rata Die",
+        "Days since 2000-01-01",
+      ],
+    ],
+    ["ISO week", ["ISO week date", "ISO weeks in year"]],
+  ],
+  color: [
+    [
+      "Color spaces",
+      ["RGB", "HSL", "HSV", "XYZ (D65)", "Lab (D65)", "LCh (D65)", "CMYK", "HWB", "Oklab", "Oklch"],
+    ],
+    [
+      "Harmonies",
+      [
+        "Inverted",
+        "Complementary",
+        "Analogous",
+        "Split complementary",
+        "Triadic",
+        "Tetradic",
+        "Grayscale (same luminance)",
+      ],
+    ],
+    [
+      "Contrast and accessibility",
+      [
+        "Relative luminance",
+        "Contrast with black",
+        "Contrast with white",
+        "WCAG on black",
+        "WCAG on white",
+        "Protanopia simulation",
+        "Deuteranopia simulation",
+        "Tritanopia simulation",
+        "Achromatopsia simulation",
+      ],
+    ],
+    ["Nearest colors", ["Nearest named color", "Nearest ANSI 256"]],
+  ],
+  unicode: [
+    ["Character", ["Character", "Name", "Code point", "Plane", "Block", "Block range"]],
+    [
+      "Classification",
+      [
+        "Category",
+        "Script",
+        "Properties",
+        "Unicode age",
+        "Bidirectional class",
+        "Canonical combining class",
+        "Kanji",
+        "Emoji",
+        "Uppercase",
+        "Lowercase",
+      ],
+    ],
+    [
+      "Encoding",
+      [
+        "UTF-8",
+        "UTF-16",
+        "UTF-32",
+        "HTML entity",
+        "Percent-encoded",
+        "JavaScript escape",
+        "CSS escape",
+      ],
+    ],
+    ["Normalization", ["NFC", "NFD", "NFKC", "NFKD"]],
+  ],
+  kanji: [
+    ["Character", ["Character", "Name", "Code point", "Plane", "Block", "Block range"]],
+    ["Readings", ["On readings", "Kun readings", "Japanese readings"]],
+    [
+      "Classification",
+      [
+        "Radical",
+        "Total strokes",
+        "Joyo kanji",
+        "Joyo kanji since",
+        "Grade level",
+        "Category",
+        "Script",
+        "Properties",
+        "Unicode age",
+        "Bidirectional class",
+        "Canonical combining class",
+      ],
+    ],
+    [
+      "Variants",
+      [
+        "Traditional variants (旧字体)",
+        "Simplified variants",
+        "Semantic variants (異体字)",
+        "Z variants",
+      ],
+    ],
+    [
+      "Encoding",
+      [
+        "UTF-8",
+        "UTF-16",
+        "UTF-32",
+        "HTML entity",
+        "Percent-encoded",
+        "JavaScript escape",
+        "CSS escape",
+      ],
+    ],
+    ["Normalization", ["NFC", "NFD", "NFKC", "NFKD"]],
+  ],
+  emoji: [
+    ["Name", ["CLDR name", "Qualification", "CLDR group"]],
+    [
+      "Composition",
+      [
+        "Code points",
+        "Code point count",
+        "Grapheme clusters",
+        "UTF-8 bytes",
+        "UTF-16 units",
+        "ZWJ sequence",
+        "Skin tone modifier",
+        "Variation selector",
+        "Flag",
+        "Keycap",
+        "Tag flag",
+      ],
+    ],
+    ["Variations", ["Skin tone variations"]],
+  ],
+  chess: [
+    [
+      "Position",
+      [
+        "Side to move",
+        "Status",
+        "Board",
+        "Canonical FEN",
+        "Castling",
+        "En passant",
+        "Halfmove clock",
+        "Fullmove number",
+        "White king in check",
+        "Black king in check",
+      ],
+    ],
+    ["Legal moves", ["Legal moves", "Legal move list (UCI)"]],
+    ["Material", ["Material (white)", "Material (black)", "Material balance (white - black)"]],
+    [
+      "Symmetry and hash",
+      ["File-mirror symmetric", "Rotation + color-swap symmetric", "Zobrist hash"],
+    ],
+  ],
+  shogi: [
+    [
+      "Position",
+      [
+        "Side to move",
+        "Status",
+        "Board",
+        "Canonical SFEN",
+        "Move number",
+        "Hands",
+        "Promoted on board",
+        "Sente king in check",
+        "Gote king in check",
+      ],
+    ],
+    ["Legal moves", ["Legal moves", "Legal move list (USI)"]],
+    ["Material", ["Material (sente)", "Material (gote)", "Material balance (sente - gote)"]],
+    ["Symmetry and hash", ["Rotation symmetric", "Position hash"]],
+  ],
+};
+
+function groupIntoPods(
+  category: Category,
+  rows: readonly Row[],
+): readonly { title: string; rows: readonly Row[] }[] {
+  const remaining = new Map(rows);
+  const pods: { title: string; rows: Row[] }[] = [];
+  for (const [title, names] of POD_GROUPS[category]) {
+    const podRows: Row[] = [];
+    for (const name of names) {
+      const value = remaining.get(name);
+      if (value !== undefined) {
+        podRows.push([name, value]);
+        remaining.delete(name);
+      }
+    }
+    // Component and piece-count rows are generated per input.
+    for (const [name, value] of Array.from(remaining)) {
+      if (
+        (title === "Composition" && name.startsWith("Component ")) ||
+        (title === "Material" && name.startsWith("Pieces "))
+      ) {
+        podRows.push([name, value]);
+        remaining.delete(name);
+      }
+    }
+    if (podRows.length > 0) pods.push({ title, rows: podRows });
+  }
+  const rest = [...remaining].filter(([name]) => name !== "Canonical");
+  if (rest.length > 0) pods.push({ title: "Properties", rows: rest });
+  return pods;
 }
 
 function ErrorPanel({ message }: { message: string }) {
@@ -275,7 +611,12 @@ function ErrorPanel({ message }: { message: string }) {
 }
 
 type NameOf = (codePoint: number) => string | null;
-type ClassesOf = (codePoint: number) => { bidiClass: string; combiningClass: number } | null;
+type ClassesOf = (codePoint: number) => {
+  bidiClass: string;
+  combiningClass: number;
+  age: string | null;
+  block: { name: string; start: number; end: number; size: number; offset: number } | null;
+} | null;
 type EmojiNameOf = (
   codePoints: readonly number[],
 ) => { cldrName: string; status: string; group: string; subgroup: string } | null;
@@ -288,7 +629,7 @@ function describe(
   emojiNameOf: EmojiNameOf,
 ): Described {
   switch (category) {
-    case "number":
+    case "integer":
     case "kanji":
       // Handled asynchronously in ResultPanel (Worker / lazy data chunks).
       return { ok: false, error: "Computing…" };
@@ -299,6 +640,7 @@ function describe(
       return {
         ok: true,
         title: `Date ${d.canonical}`,
+        interpretation: `calendar date ${d.canonical} (${d.weekday})`,
         canonicalQueryValue: d.canonical,
         rows: [
           ["Canonical", d.canonical],
@@ -329,13 +671,13 @@ function describe(
           ["Next day", d.nextDay],
           ["Unix epoch days", String(d.epochDays)],
           ["Julian day number", String(d.julianDayNumber)],
+          ["Julian date (00:00 UTC)", String(d.julianDateMidnight)],
+          ["Julian date (12:00 UTC)", String(d.julianDateNoon)],
+          ["Days since 2000-01-01", String(d.daysSince2000)],
           ["Modified Julian day", String(d.modifiedJulianDay)],
           ["Rata Die", String(d.rataDie)],
           ["ISO weeks in year", String(d.isoWeeksInYear)],
-          [
-            "ISO week date",
-            `${d.isoWeekYear}-W${String(d.isoWeek).padStart(2, "0")}-${d.isoWeekday}`,
-          ],
+          ["ISO week date", d.isoWeekDate],
         ],
       };
     }
@@ -346,6 +688,7 @@ function describe(
       return {
         ok: true,
         title: `Color ${d.canonical}`,
+        interpretation: `sRGB color ${d.canonical}`,
         canonicalQueryValue: d.hex,
         swatch: d.canonical,
         rows: [
@@ -391,6 +734,10 @@ function describe(
           ["Oklab", `${format(d.oklab.l, 4)}, ${format(d.oklab.a, 4)}, ${format(d.oklab.b, 4)}`],
           ["Oklch", `${format(d.oklch.l, 4)}, ${format(d.oklch.c, 4)}, ${format(d.oklch.h)}°`],
           ["Nearest ANSI 256", String(d.ansi256)],
+          [
+            "Nearest named color",
+            `${d.nearestNamedColor.name} #${d.nearestNamedColor.hex} (ΔE ${format(d.nearestNamedColor.deltaE)})`,
+          ],
           ["Protanopia simulation", d.colorVision.protanopia],
           ["Deuteranopia simulation", d.colorVision.deuteranopia],
           ["Tritanopia simulation", d.colorVision.tritanopia],
@@ -405,7 +752,8 @@ function describe(
       return {
         ok: true,
         title: `Unicode ${d.character} ${d.canonical}`,
-        canonicalQueryValue: d.canonical,
+        interpretation: `Unicode character ${d.character} (${d.canonical})`,
+        canonicalQueryValue: d.queryValue,
         rows: unicodeRows(d, nameOf, classesOf),
       };
     }
@@ -416,6 +764,7 @@ function describe(
       return {
         ok: true,
         title: `Emoji ${d.canonical}`,
+        interpretation: `emoji ${d.canonical}`,
         canonicalQueryValue: d.canonical,
         rows: [
           ...emojiNameRows(d, emojiNameOf),
@@ -434,6 +783,9 @@ function describe(
           ["Flag", String(d.isFlag)],
           ["Keycap", String(d.isKeycap)],
           ["Tag flag", String(d.isTagFlag)],
+          ...(d.skinToneVariations.length > 0
+            ? [["Skin tone variations", d.skinToneVariations.join(" ")] as Row]
+            : []),
         ],
       };
     }
@@ -444,6 +796,7 @@ function describe(
       return {
         ok: true,
         title: "Chess position",
+        interpretation: `chess position, ${d.sideToMove} to move (FEN)`,
         canonicalQueryValue: d.canonical,
         rows: [
           ["Side to move", d.sideToMove],
@@ -452,6 +805,7 @@ function describe(
           ["Legal move list (UCI)", d.legalMoves.join(" ")],
           ["Board", d.boardDiagram],
           ["Canonical FEN", d.canonical],
+          ["Zobrist hash", d.zobristHash],
           ["File-mirror symmetric", String(d.symmetry.fileMirror)],
           ["Rotation + color-swap symmetric", String(d.symmetry.rotationColorSwap)],
           ["Castling", d.castling],
@@ -477,6 +831,7 @@ function describe(
       return {
         ok: true,
         title: "Shogi position",
+        interpretation: `shogi position, ${d.sideToMove} to move (SFEN)`,
         canonicalQueryValue: d.canonical,
         rows: [
           ["Side to move", d.sideToMove],
@@ -485,6 +840,7 @@ function describe(
           ["Legal move list (USI)", d.legalMoves.join(" ")],
           ["Board", d.boardDiagram],
           ["Canonical SFEN", d.canonical],
+          ["Position hash", d.positionHash],
           ["Rotation symmetric", String(d.rotationSymmetric)],
           ["Move number", String(d.moveNumber)],
           ["Hands", d.hands],
@@ -544,6 +900,13 @@ function unicodeRows(d: UnicodeData, nameOf: NameOf, classesOf: ClassesOf): Row[
   if (classes !== null) {
     rows.push(["Bidirectional class", classes.bidiClass]);
     rows.push(["Canonical combining class", String(classes.combiningClass)]);
+    rows.push(["Unicode age", classes.age ?? "unassigned"]);
+    if (classes.block !== null) {
+      rows.push([
+        "Block range",
+        `${classes.block.name} ${formatCodePoint(classes.block.start)}–${formatCodePoint(classes.block.end)} (${classes.block.size} code points, offset ${classes.block.offset})`,
+      ]);
+    }
   }
   return rows;
 }
@@ -560,7 +923,9 @@ function describeKanji(d: KanjiData, nameOf: NameOf, classesOf: ClassesOf): Desc
     ]);
   if (d.totalStrokes !== null) rows.push(["Total strokes", String(d.totalStrokes)]);
   if (d.joyoYear !== null) rows.push(["Joyo kanji since", String(d.joyoYear)]);
-  if (d.gradeLevel !== null) rows.push(["Grade level", String(d.gradeLevel)]);
+  if (d.gradeLevel !== null)
+    rows.push(["Grade level", `${d.gradeLevel}${d.gradeLabel ? ` (${d.gradeLabel})` : ""}`]);
+  rows.push(["Joyo kanji", String(d.isJoyo)]);
   if (d.traditionalVariants.length > 0)
     rows.push(["Traditional variants (旧字体)", d.traditionalVariants.join(", ")]);
   if (d.simplifiedVariants.length > 0)
@@ -571,6 +936,7 @@ function describeKanji(d: KanjiData, nameOf: NameOf, classesOf: ClassesOf): Desc
   return {
     ok: true,
     title: `Kanji ${d.character} ${d.canonical}`,
+    interpretation: `kanji ${d.character} (${d.canonical})`,
     canonicalQueryValue: d.character,
     rows,
   };
@@ -582,4 +948,8 @@ function format(value: number, digits = 2): string {
 
 function formatPercent(value: number): string {
   return `${format(value * 100)}%`;
+}
+
+function formatCodePoint(codePoint: number): string {
+  return `U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
 }

@@ -209,17 +209,17 @@ async function main() {
     };
 
     // Integer through the Web Worker: factorization of a 10^18 semiprime.
-    await navigate(`${base}/?number=1000000016000000063`);
+    await navigate(`${base}/?integer=1000000016000000063`);
     check("worker factorization", await waitForText("1000000007^1 × 1000000009^1"));
     check("worker neighboring primes", await waitForText("Previous prime"));
 
     // Integer classifications and pi(x).
-    await navigate(`${base}/?number=1000`);
+    await navigate(`${base}/?integer=1000`);
     check("pi(x) exact row", await waitForText("pi(x) exact"));
     check("pi(x) value 168", await waitForText("168"));
 
     // Lazily loaded unicode names (18.0.0) and kanji data.
-    await navigate(`${base}/?unicode=U%2B1FAE9`);
+    await navigate(`${base}/?unicode=1FAE9`);
     check("unicode name lazy chunk", await waitForText("FACE WITH BAGS UNDER EYES"));
     await navigate(`${base}/?kanji=${encodeURIComponent("漢")}`);
     check("kanji lazy chunk", await waitForText("On readings"));
@@ -248,7 +248,7 @@ async function main() {
 
     // Deepened rows: Collatz/Goldbach, 干支/節気, harmonies/WCAG, CLDR,
     // bidi class, kanji variants, canonical FEN/SFEN.
-    await navigate(`${base}/?number=100`);
+    await navigate(`${base}/?integer=100`);
     check("goldbach row", await waitForText("Goldbach partitions"));
     check("collatz row", await waitForText("Collatz steps to 1"));
     await navigate(`${base}/?date=2026-12-26`);
@@ -259,12 +259,53 @@ async function main() {
     check("wcag row", await waitForText("WCAG on white"));
     await navigate(`${base}/?emoji=${encodeURIComponent("🍣")}`);
     check("cldr name row", await waitForText("CLDR name"));
-    await navigate(`${base}/?unicode=U%2B05D0`);
+    await navigate(`${base}/?unicode=05D0`);
     check("bidi class row", await waitForText("Bidirectional class"));
     await navigate(`${base}/?kanji=${encodeURIComponent("国")}`);
     check("kanji variants row", await waitForText("國"));
     await navigate(`${base}/?chess=${fen}`);
     check("canonical fen row", await waitForText("Canonical FEN"));
+
+    // Deepened rows: twin index, named color, unicode age, hashes,
+    // skin tone variations; legacy ?number= alias still resolves.
+    await navigate(`${base}/?integer=11`);
+    check("twin prime index row", await waitForText("Twin prime pair index"));
+    await navigate(`${base}/?number=42`);
+    check("legacy number alias", await waitForText("Integer 42"));
+    check("canonical integer url", await waitForText("?integer=42"));
+    await navigate(`${base}/?color=ff0000`);
+    check("named color row", await waitForText("Nearest named color"));
+    await navigate(`${base}/?unicode=3042`);
+    check("unicode age row", await waitForText("Unicode age"));
+    check("block range row", await waitForText("Block range"));
+    check("canonical unicode url is bare hex", await waitForText("?unicode=3042"));
+    await navigate(`${base}/?unicode=U%2B3106C`);
+    check("extension G kanji unicode page", await waitForText("U+3106C"));
+    await navigate(`${base}/?kanji=${encodeURIComponent("𱁬")}`);
+    check("extension G kanji page", await waitForText("Kanji 𱁬"));
+    await navigate(`${base}/?emoji=${encodeURIComponent("👍")}`);
+    check("skin tone variations row", await waitForText("Skin tone variations"));
+    await navigate(`${base}/?chess=${fen}`);
+    check("zobrist row", await waitForText("Zobrist hash"));
+    await navigate(`${base}/?shogi=${sfen}`);
+    check("position hash row", await waitForText("Position hash"));
+
+    // Detail page shows only its own category input, in pods.
+    await navigate(`${base}/?integer=42`);
+    check(
+      "detail page single input",
+      await evaluate(`document.querySelectorAll("input").length === 1`),
+    );
+    check(
+      "detail page own input only",
+      await evaluate(
+        `document.querySelector('input[name="integer"]') !== null && document.querySelector('input[name="color"]') === null`,
+      ),
+    );
+    check("input interpretation pod", await waitForText("Input interpretation"));
+    check("factorization pod", await waitForText("Prime factorization"));
+    await navigate(`${base}/`);
+    check("top page all inputs", await evaluate(`document.querySelectorAll("input").length === 8`));
 
     // Keyboard: "/" focuses the first input; skip link exists.
     await navigate(`${base}/`);
@@ -272,14 +313,14 @@ async function main() {
     await evaluate(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "/" }))`);
     check(
       "slash focuses first input",
-      await evaluate(`document.activeElement?.getAttribute("name") === "number"`),
+      await evaluate(`document.activeElement?.getAttribute("name") === "integer"`),
     );
 
     // Form submission from the index page.
     await navigate(`${base}/`);
     check("index forms", await waitForText("Integer"));
     await evaluate(`(() => {
-      const input = document.querySelector('input[name="number"]');
+      const input = document.querySelector('input[name="integer"]');
       input.value = "42";
       input.form.requestSubmit();
       return true;

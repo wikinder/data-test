@@ -1,6 +1,7 @@
 export {
   contrastRatio,
   labToLch,
+  nearestNamedColor,
   oklabToOklch,
   parseColor,
   relativeLuminance,
@@ -17,6 +18,7 @@ export {
 export type { ColorData, ColorVisionKind, Rgb } from "./color";
 export {
   civilFromDays,
+  civilFromIsoWeekDate,
   daysFromCivil,
   daysInMonth,
   isLeapYear,
@@ -27,13 +29,14 @@ export {
 } from "./date";
 export type { DateData } from "./date";
 export {
-  NUMBER_COLLATZ_LIMIT,
-  NUMBER_DIVISOR_LIMIT,
-  NUMBER_GOLDBACH_LIMIT,
-  NUMBER_FACTOR_BUDGET,
-  NUMBER_MAX_DIGITS,
-  NUMBER_NEIGHBOR_BUDGET,
-  NUMBER_PRIME_PI_LIMIT,
+  INTEGER_COLLATZ_LIMIT,
+  INTEGER_DIVISOR_LIMIT,
+  INTEGER_GOLDBACH_LIMIT,
+  INTEGER_FACTOR_BUDGET,
+  INTEGER_MAX_DIGITS,
+  INTEGER_NEIGHBOR_BUDGET,
+  INTEGER_PRIME_PI_LIMIT,
+  INTEGER_TWIN_LIMIT,
   amicablePartnerOf,
   collatzOf,
   goldbachOf,
@@ -43,11 +46,12 @@ export {
   isPrimeDeterministic,
   isProbablePrime,
   nextPrime,
-  parseNumber,
+  parseInteger,
   previousPrime,
   primePiExact,
-} from "./number";
-export type { NumberData, Primality } from "./number";
+  twinPrimeIndexOf,
+} from "./integer";
+export type { IntegerData, Primality } from "./integer";
 export type { Result } from "./result";
 export { isKanjiCodePoint, parseEmoji, parseUnicode } from "./characters";
 export type { EmojiData, UnicodeData } from "./characters";
