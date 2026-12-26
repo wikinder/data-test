@@ -1,0 +1,288 @@
+import { err, ok, type Result } from "./result";
+
+export interface UnicodeData {
+  readonly canonical: string;
+  readonly character: string;
+  readonly codePoint: number;
+  readonly plane: string;
+  readonly block: string;
+  readonly category: string;
+  readonly categoryCode: string;
+  readonly script: string;
+  readonly properties: readonly string[];
+  readonly utf8Bytes: readonly number[];
+  readonly utf16Units: readonly number[];
+  readonly htmlEntity: string;
+  readonly percentEncoded: string;
+  readonly isKanji: boolean;
+  readonly isEmoji: boolean;
+  /** Code points of each normalization form, as U+XXXX lists. */
+  readonly normalization: {
+    readonly nfc: readonly string[];
+    readonly nfd: readonly string[];
+    readonly nfkc: readonly string[];
+    readonly nfkd: readonly string[];
+  };
+  readonly uppercase: string;
+  readonly lowercase: string;
+}
+
+export interface EmojiData {
+  readonly canonical: string;
+  readonly codePoints: readonly string[];
+  readonly components: readonly { readonly codePoint: string; readonly role: string }[];
+  readonly graphemes: number;
+  readonly hasZwj: boolean;
+  readonly hasSkinToneModifier: boolean;
+  readonly hasVariationSelector: boolean;
+  readonly isFlag: boolean;
+  readonly isKeycap: boolean;
+  readonly isTagFlag: boolean;
+  readonly utf8Bytes: number;
+  readonly utf16Units: number;
+}
+
+const BLOCKS: readonly (readonly [number, number, string])[] = [
+  [0x0000, 0x007f, "Basic Latin"],
+  [0x0080, 0x00ff, "Latin-1 Supplement"],
+  [0x0100, 0x024f, "Latin Extended-A/B"],
+  [0x0250, 0x02af, "IPA Extensions"],
+  [0x0300, 0x036f, "Combining Diacritical Marks"],
+  [0x0370, 0x03ff, "Greek and Coptic"],
+  [0x0400, 0x04ff, "Cyrillic"],
+  [0x0590, 0x05ff, "Hebrew"],
+  [0x0600, 0x06ff, "Arabic"],
+  [0x0900, 0x097f, "Devanagari"],
+  [0x2000, 0x206f, "General Punctuation"],
+  [0x2070, 0x209f, "Superscripts and Subscripts"],
+  [0x20a0, 0x20bf, "Currency Symbols"],
+  [0x2100, 0x214f, "Letterlike Symbols"],
+  [0x2190, 0x21ff, "Arrows"],
+  [0x2200, 0x22ff, "Mathematical Operators"],
+  [0x3000, 0x303f, "CJK Symbols and Punctuation"],
+  [0x3040, 0x309f, "Hiragana"],
+  [0x30a0, 0x30ff, "Katakana"],
+  [0x3100, 0x312f, "Bopomofo"],
+  [0x31a0, 0x31bf, "Bopomofo Extended"],
+  [0x31c0, 0x31ef, "CJK Strokes"],
+  [0x31f0, 0x31ff, "Katakana Phonetic Extensions"],
+  [0x3200, 0x32ff, "Enclosed CJK Letters and Months"],
+  [0x3300, 0x33ff, "CJK Compatibility"],
+  [0x3400, 0x4dbf, "CJK Unified Ideographs Extension A"],
+  [0x4e00, 0x9fff, "CJK Unified Ideographs"],
+  [0xa000, 0xa48f, "Yi Syllables"],
+  [0xac00, 0xd7af, "Hangul Syllables"],
+  [0xf900, 0xfaff, "CJK Compatibility Ideographs"],
+  [0xfe00, 0xfe0f, "Variation Selectors"],
+  [0xfe30, 0xfe4f, "CJK Compatibility Forms"],
+  [0xff00, 0xffef, "Halfwidth and Fullwidth Forms"],
+  [0x1f000, 0x1f02f, "Mahjong Tiles"],
+  [0x1f0a0, 0x1f0ff, "Playing Cards"],
+  [0x1f100, 0x1f1ff, "Enclosed Alphanumeric Supplement"],
+  [0x1f200, 0x1f2ff, "Enclosed Ideographic Supplement"],
+  [0x1f300, 0x1f5ff, "Miscellaneous Symbols and Pictographs"],
+  [0x1f600, 0x1f64f, "Emoticons"],
+  [0x1f650, 0x1f67f, "Ornamental Dingbats"],
+  [0x1f680, 0x1f6ff, "Transport and Map Symbols"],
+  [0x1f900, 0x1f9ff, "Supplemental Symbols and Pictographs"],
+  [0x1fa70, 0x1faff, "Symbols and Pictographs Extended-A"],
+  [0x20000, 0x2a6df, "CJK Unified Ideographs Extension B"],
+  [0x2a700, 0x2ebef, "CJK Unified Ideographs Extensions C-I"],
+  [0xe0000, 0xe007f, "Tags"],
+  [0xe0100, 0xe01ef, "Variation Selectors Supplement"],
+];
+
+const CATEGORIES: readonly (readonly [string, string])[] = [
+  ["Lu", "Uppercase letter"],
+  ["Ll", "Lowercase letter"],
+  ["Lt", "Titlecase letter"],
+  ["Lm", "Modifier letter"],
+  ["Lo", "Other letter"],
+  ["Mn", "Nonspacing mark"],
+  ["Mc", "Spacing mark"],
+  ["Me", "Enclosing mark"],
+  ["Nd", "Decimal number"],
+  ["Nl", "Letter number"],
+  ["No", "Other number"],
+  ["Pc", "Connector punctuation"],
+  ["Pd", "Dash punctuation"],
+  ["Ps", "Open punctuation"],
+  ["Pe", "Close punctuation"],
+  ["Pi", "Initial punctuation"],
+  ["Pf", "Final punctuation"],
+  ["Po", "Other punctuation"],
+  ["Sm", "Math symbol"],
+  ["Sc", "Currency symbol"],
+  ["Sk", "Modifier symbol"],
+  ["So", "Other symbol"],
+  ["Zs", "Space separator"],
+  ["Zl", "Line separator"],
+  ["Zp", "Paragraph separator"],
+  ["Cc", "Control"],
+  ["Cf", "Format"],
+  ["Cs", "Surrogate"],
+  ["Co", "Private use"],
+  ["Cn", "Unassigned"],
+];
+
+const SCRIPTS = [
+  "Han",
+  "Hiragana",
+  "Katakana",
+  "Latin",
+  "Greek",
+  "Cyrillic",
+  "Arabic",
+  "Hebrew",
+  "Hangul",
+  "Devanagari",
+  "Thai",
+  "Armenian",
+  "Georgian",
+  "Bopomofo",
+  "Ethiopic",
+  "Mongolian",
+  "Tibetan",
+  "Common",
+  "Inherited",
+] as const;
+
+const PROPERTIES = [
+  "Alphabetic",
+  "White_Space",
+  "Emoji",
+  "Emoji_Presentation",
+  "Emoji_Modifier",
+  "Emoji_Modifier_Base",
+  "Emoji_Component",
+  "Extended_Pictographic",
+  "Regional_Indicator",
+  "ID_Start",
+  "ID_Continue",
+  "Math",
+  "Join_Control",
+  "Grapheme_Extend",
+] as const;
+
+export function isKanjiCodePoint(codePoint: number): boolean {
+  return (
+    (codePoint >= 0x3400 && codePoint <= 0x4dbf) ||
+    (codePoint >= 0x4e00 && codePoint <= 0x9fff) ||
+    (codePoint >= 0xf900 && codePoint <= 0xfaff) ||
+    (codePoint >= 0x20000 && codePoint <= 0x2ebef) ||
+    codePoint === 0x3005 ||
+    codePoint === 0x3007
+  );
+}
+
+function formatCodePoint(codePoint: number): string {
+  return `U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
+}
+
+export function parseUnicode(input: string): Result<UnicodeData> {
+  const match = /^u\+([0-9a-fA-F]{4,6})$/i.exec(input);
+  let character: string;
+  if (match?.[1]) {
+    const codePoint = Number.parseInt(match[1], 16);
+    if (codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff))
+      return err(
+        "Code point must be a Unicode scalar value (U+0000 to U+10FFFF, excluding surrogates).",
+      );
+    character = String.fromCodePoint(codePoint);
+  } else {
+    if ([...input].length !== 1) return err("Expected a single character or a U+XXXX code point.");
+    character = input;
+  }
+  const codePoint = character.codePointAt(0)!;
+  const utf8 = [...new TextEncoder().encode(character)];
+  const utf16: number[] = [];
+  for (let i = 0; i < character.length; i += 1) utf16.push(character.charCodeAt(i));
+  const categoryEntry = CATEGORIES.find(([code]) =>
+    new RegExp(`^\\p{General_Category=${code}}$`, "u").test(character),
+  );
+  const script =
+    SCRIPTS.find((name) => new RegExp(`^\\p{Script=${name}}$`, "u").test(character)) ?? "Other";
+  const properties = PROPERTIES.filter((name) => new RegExp(`^\\p{${name}}$`, "u").test(character));
+  return ok({
+    canonical: formatCodePoint(codePoint),
+    character,
+    codePoint,
+    plane:
+      codePoint <= 0xffff
+        ? "BMP (0)"
+        : codePoint <= 0x1ffff
+          ? "SMP (1)"
+          : codePoint <= 0x2ffff
+            ? "SIP (2)"
+            : `Plane ${Math.floor(codePoint / 0x10000)}`,
+    block: BLOCKS.find(([lo, hi]) => codePoint >= lo && codePoint <= hi)?.[2] ?? "Other",
+    category: categoryEntry?.[1] ?? "Other",
+    categoryCode: categoryEntry?.[0] ?? "Cn",
+    script,
+    properties,
+    utf8Bytes: utf8,
+    utf16Units: utf16,
+    htmlEntity: `&#x${codePoint.toString(16).toUpperCase()};`,
+    percentEncoded: utf8.map((b) => `%${b.toString(16).toUpperCase().padStart(2, "0")}`).join(""),
+    isKanji: isKanjiCodePoint(codePoint),
+    isEmoji: /^\p{Extended_Pictographic}$/u.test(character),
+    normalization: {
+      nfc: codePointList(character.normalize("NFC")),
+      nfd: codePointList(character.normalize("NFD")),
+      nfkc: codePointList(character.normalize("NFKC")),
+      nfkd: codePointList(character.normalize("NFKD")),
+    },
+    uppercase: character.toUpperCase(),
+    lowercase: character.toLowerCase(),
+  });
+}
+
+function codePointList(text: string): string[] {
+  return [...text].map((c) => formatCodePoint(c.codePointAt(0)!));
+}
+
+function emojiRole(codePoint: number): string {
+  if (codePoint === 0x200d) return "zero width joiner";
+  if (codePoint === 0xfe0f) return "variation selector-16 (emoji presentation)";
+  if (codePoint === 0xfe0e) return "variation selector-15 (text presentation)";
+  if (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff) return "skin tone modifier";
+  if (codePoint >= 0x1f1e6 && codePoint <= 0x1f1ff)
+    return `regional indicator ${String.fromCodePoint(codePoint - 0x1f1e6 + 0x41)}`;
+  if (codePoint === 0x20e3) return "combining enclosing keycap";
+  if (codePoint >= 0xe0020 && codePoint <= 0xe007e) return "tag character";
+  if (codePoint === 0xe007f) return "cancel tag";
+  if (/^\p{Extended_Pictographic}$/u.test(String.fromCodePoint(codePoint))) return "pictograph";
+  return "base character";
+}
+
+export function parseEmoji(input: string): Result<EmojiData> {
+  if (input === "") return err("Expected a single emoji.");
+  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  const graphemes = [...segmenter.segment(input)].length;
+  if (graphemes !== 1) return err("Expected a single emoji (one grapheme cluster).");
+  const codePoints = [...input].map((c) => c.codePointAt(0)!);
+  const isEmoji = codePoints.some(
+    (cp) =>
+      /^\p{Extended_Pictographic}$/u.test(String.fromCodePoint(cp)) ||
+      (cp >= 0x1f1e6 && cp <= 0x1f1ff) ||
+      cp === 0x20e3,
+  );
+  if (!isEmoji) return err("Expected an emoji, not a plain character.");
+  return ok({
+    canonical: input,
+    codePoints: codePoints.map(formatCodePoint),
+    components: codePoints.map((cp) => ({
+      codePoint: formatCodePoint(cp),
+      role: emojiRole(cp),
+    })),
+    graphemes,
+    hasZwj: codePoints.includes(0x200d),
+    hasSkinToneModifier: codePoints.some((cp) => cp >= 0x1f3fb && cp <= 0x1f3ff),
+    hasVariationSelector: codePoints.includes(0xfe0f),
+    isFlag: codePoints.length === 2 && codePoints.every((cp) => cp >= 0x1f1e6 && cp <= 0x1f1ff),
+    isKeycap: codePoints.includes(0x20e3),
+    isTagFlag: codePoints.some((cp) => cp >= 0xe0020 && cp <= 0xe007f),
+    utf8Bytes: new TextEncoder().encode(input).length,
+    utf16Units: input.length,
+  });
+}

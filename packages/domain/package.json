@@ -1,0 +1,39 @@
+{
+  "name": "@wikinder/domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/index.ts",
+      "types": "./src/index.ts"
+    },
+    "./kanji": {
+      "default": "./src/kanji.ts",
+      "types": "./src/kanji.ts"
+    },
+    "./unicode-names": {
+      "default": "./src/unicode-names.ts",
+      "types": "./src/unicode-names.ts"
+    },
+    "./unicode-classes": {
+      "default": "./src/unicode-classes.ts",
+      "types": "./src/unicode-classes.ts"
+    },
+    "./emoji-names": {
+      "default": "./src/emoji-names.ts",
+      "types": "./src/emoji-names.ts"
+    }
+  },
+  "scripts": {
+    "lint": "oxlint src",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "fast-check": "5.0.1",
+    "oxlint": "1.98.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

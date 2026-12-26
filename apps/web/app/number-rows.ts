@@ -1,0 +1,82 @@
+import { parseNumber } from "@wikinder/domain";
+
+export type Row = readonly [string, string];
+
+export type Described =
+  | {
+      ok: true;
+      title: string;
+      canonicalQueryValue: string;
+      rows: readonly Row[];
+      swatch?: string;
+    }
+  | { ok: false; error: string };
+
+/**
+ * Builds the integer result rows. Kept out of page.tsx so the page bundle
+ * does not include the factorization code; this module is loaded by the
+ * number Web Worker (and only as a fallback on the main thread).
+ */
+export function describeNumber(input: string): Described {
+  const result = parseNumber(input);
+  if (!result.ok) return result;
+  const d = result.value;
+  const rows: Row[] = [
+    ["Canonical", d.canonical],
+    ["Sign", d.sign],
+    ["Parity", d.parity],
+    ["Decimal digits", String(d.decimalDigits)],
+    ["Digit sum", String(d.digitSum)],
+    ["Digital root", String(d.digitalRoot)],
+    ["Binary", d.binary],
+    ["Octal", d.octal],
+    ["Hexadecimal", d.hexadecimal],
+    ["Primality", d.primality ?? "not computed"],
+    ["Previous prime", d.previousPrime?.toString() ?? "none"],
+    ["Next prime", d.nextPrime?.toString() ?? "not computed within budget"],
+    [
+      "Prime factors",
+      d.primeFactors === null
+        ? "not computed within factorization budget"
+        : d.primeFactors.length === 0
+          ? "none"
+          : d.primeFactors.map(({ prime, exponent }) => `${prime}^${exponent}`).join(" × "),
+    ],
+  ];
+  if (d.classifications.length > 0) rows.push(["Classifications", d.classifications.join(", ")]);
+  if (d.divisorCount !== null) rows.push(["Divisor count", d.divisorCount.toString()]);
+  if (d.divisorSum !== null) rows.push(["Divisor sum", d.divisorSum.toString()]);
+  if (d.totient !== null) rows.push(["Euler totient", d.totient.toString()]);
+  if (d.mobius !== null) rows.push(["Möbius", String(d.mobius)]);
+  if (d.abundance !== null) rows.push(["Abundance", d.abundance]);
+  if (d.amicablePartner !== null) rows.push(["Amicable partner", d.amicablePartner.toString()]);
+  if (d.primePi !== null) rows.push(["pi(x) exact", String(d.primePi)]);
+  if (d.primePiApprox !== null) {
+    rows.push(["pi(x) approx x/ln x", d.primePiApprox.toFixed(2)]);
+    if (d.primePi !== null && d.primePiApprox > 0)
+      rows.push(["pi(x) / (x/ln x)", (d.primePi / d.primePiApprox).toFixed(4)]);
+  }
+  if (d.primePiApproxLegendre !== null)
+    rows.push(["pi(x) approx x/(ln x - 1)", d.primePiApproxLegendre.toFixed(2)]);
+  if (d.divisorMedian !== null) rows.push(["Divisor median", String(d.divisorMedian)]);
+  if (d.collatz !== null) {
+    rows.push(["Collatz steps to 1", String(d.collatz.steps)]);
+    rows.push(["Collatz peak", d.collatz.peak.toString()]);
+  }
+  if (d.goldbach !== null) {
+    rows.push(["Goldbach partitions", String(d.goldbach.count)]);
+    rows.push([
+      "Goldbach first / last",
+      `${d.goldbach.first[0]} + ${d.goldbach.first[1]} / ${d.goldbach.last[0]} + ${d.goldbach.last[1]}`,
+    ]);
+  }
+  rows.push([
+    "Divisors",
+    d.divisors === null
+      ? "not listed beyond exact limit"
+      : d.divisors.length === 0
+        ? "infinitely many"
+        : d.divisors.join(", "),
+  ]);
+  return { ok: true, title: `Integer ${d.canonical}`, canonicalQueryValue: d.canonical, rows };
+}

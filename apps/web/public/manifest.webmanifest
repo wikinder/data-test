@@ -1,0 +1,9 @@
+{
+  "background_color": "#ffffff",
+  "display": "standalone",
+  "icons": [{ "sizes": "any", "src": "icon.svg", "type": "image/svg+xml" }],
+  "name": "Data",
+  "short_name": "Data",
+  "start_url": ".",
+  "theme_color": "#000000"
+}

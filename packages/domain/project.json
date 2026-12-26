@@ -1,0 +1,20 @@
+{
+  "name": "domain",
+  "projectType": "library",
+  "root": "packages/domain",
+  "sourceRoot": "packages/domain/src",
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": { "command": "pnpm run lint", "cwd": "packages/domain" }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "pnpm run test", "cwd": "packages/domain" }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": { "command": "pnpm run typecheck", "cwd": "packages/domain" }
+    }
+  }
+}

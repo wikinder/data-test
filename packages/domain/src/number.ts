@@ -1,0 +1,749 @@
+import { err, ok, type Result } from "./result";
+
+export const NUMBER_MAX_DIGITS = 1000;
+/**
+ * Factorization budget, in Pollard rho iterations. Trial division by the
+ * primes below 1000 runs first, then deterministic Miller-Rabin decides
+ * primality below 2^64, then Pollard's rho splits composites. A composite
+ * whose smallest prime factor is p needs about sqrt(p) iterations, so the
+ * budget reaches smallest factors around 10^14, i.e. balanced semiprimes up
+ * to about 10^28. Beyond the budget the factorization is reported as not
+ * computed instead of guessing. Measured timings are in the README.
+ */
+export const NUMBER_FACTOR_BUDGET = 5_000_000;
+export const NUMBER_DIVISOR_LIMIT = 1_000_000n;
+/** Neighboring-prime search examines at most this many odd candidates. */
+export const NUMBER_NEIGHBOR_BUDGET = 100_000;
+
+export type Primality = "prime" | "composite" | "probable-prime" | "neither";
+
+export interface NumberData {
+  readonly canonical: string;
+  readonly value: bigint;
+  readonly sign: "negative" | "zero" | "positive";
+  readonly parity: "even" | "odd";
+  readonly decimalDigits: number;
+  readonly binary: string;
+  readonly octal: string;
+  readonly hexadecimal: string;
+  readonly primality: Primality | null;
+  readonly isPrime: boolean | null;
+  readonly previousPrime: bigint | null;
+  readonly nextPrime: bigint | null;
+  readonly primeFactors: readonly { readonly prime: bigint; readonly exponent: number }[] | null;
+  readonly divisors: readonly bigint[] | null;
+  readonly divisorCount: bigint | null;
+  readonly divisorSum: bigint | null;
+  readonly totient: bigint | null;
+  readonly mobius: number | null;
+  readonly abundance: "perfect" | "abundant" | "deficient" | null;
+  readonly digitSum: number;
+  readonly digitalRoot: number;
+  readonly isPerfectSquare: boolean;
+  readonly squareRoot: bigint | null;
+  readonly isTriangular: boolean;
+  readonly triangularIndex: bigint | null;
+  /** Named classifications the number belongs to; non-members are omitted. */
+  readonly classifications: readonly string[];
+  readonly amicablePartner: bigint | null;
+  /** Exact pi(x) by sieve, for 0 <= x <= NUMBER_PRIME_PI_LIMIT. */
+  readonly primePi: number | null;
+  /** x / ln x, the prime number theorem approximation of pi(x). */
+  readonly primePiApprox: number | null;
+  /** x / (ln x - 1), Legendre's approximation of pi(x). */
+  readonly primePiApproxLegendre: number | null;
+  /** Collatz total stopping time and peak, for 1 <= x <= 10^12 (step cap). */
+  readonly collatz: { readonly steps: number; readonly peak: bigint } | null;
+  /** Goldbach partitions p <= q, p + q = x, for even 4 <= x <= 10^6. */
+  readonly goldbach: {
+    readonly count: number;
+    readonly first: readonly [number, number];
+    readonly last: readonly [number, number];
+  } | null;
+  /** Median of the divisor list when the list itself is computed. */
+  readonly divisorMedian: number | null;
+}
+
+export const NUMBER_PRIME_PI_LIMIT = 10_000_000;
+
+const INTEGER_PATTERN = /^-?\d+$/;
+
+export function parseNumber(input: string): Result<NumberData> {
+  if (!INTEGER_PATTERN.test(input)) {
+    return err("Expected a decimal integer without spaces, plus sign, or exponent.");
+  }
+  const digits = input.startsWith("-") ? input.slice(1) : input;
+  if (digits.length > NUMBER_MAX_DIGITS) {
+    return err(`Expected at most ${NUMBER_MAX_DIGITS} decimal digits.`);
+  }
+  const value = BigInt(input);
+  const absolute = value < 0n ? -value : value;
+  const factors = absolute < 2n ? [] : factorize(absolute);
+  const primality = primalityOf(value, factors);
+  const divisorCount = factors === null ? null : countDivisors(factors);
+  const divisorSum = factors === null ? null : sumDivisors(factors);
+  const triangularIndex = triangularIndexOf(absolute);
+  return ok({
+    canonical: value.toString(),
+    value,
+    sign: value < 0n ? "negative" : value > 0n ? "positive" : "zero",
+    parity: value % 2n === 0n ? "even" : "odd",
+    decimalDigits: absolute.toString().length,
+    binary: formatSignedBase(value, 2),
+    octal: formatSignedBase(value, 8),
+    hexadecimal: formatSignedBase(value, 16),
+    primality,
+    isPrime: primality === null ? null : primality === "prime",
+    previousPrime: previousPrime(value),
+    nextPrime: nextPrime(value),
+    primeFactors: factors,
+    divisors: absolute <= NUMBER_DIVISOR_LIMIT ? divisors(absolute) : null,
+    divisorCount,
+    divisorSum,
+    totient: factors === null ? null : totient(absolute, factors),
+    mobius: factors === null ? null : mobius(factors),
+    abundance:
+      divisorSum === null || value <= 0n
+        ? null
+        : divisorSum === 2n * value
+          ? "perfect"
+          : divisorSum > 2n * value
+            ? "abundant"
+            : "deficient",
+    digitSum: digitSum(absolute),
+    digitalRoot: digitalRoot(absolute),
+    isPerfectSquare: integerSquareRoot(absolute) ** 2n === absolute,
+    squareRoot: perfectSquareRoot(absolute),
+    isTriangular: triangularIndex !== null,
+    triangularIndex,
+    classifications: classificationsOf(value, absolute, factors, primality),
+    amicablePartner: amicablePartnerOf(value, factors),
+    primePi: primePiExact(value),
+    primePiApprox: primePiApproxOf(value, false),
+    primePiApproxLegendre: primePiApproxOf(value, true),
+    collatz: collatzOf(value),
+    goldbach: goldbachOf(value),
+    divisorMedian: divisorMedianOf(absolute),
+  });
+}
+
+function primalityOf(
+  value: bigint,
+  factors: readonly { prime: bigint; exponent: number }[] | null,
+): Primality | null {
+  if (value < 2n) return "neither";
+  if (factors !== null) {
+    if (factors.length === 1 && factors[0]?.exponent === 1 && factors[0]?.prime === value)
+      return value < 1n << 64n ? "prime" : "probable-prime";
+    return "composite";
+  }
+  if (value < 1n << 64n) return isPrimeDeterministic(value) ? "prime" : "composite";
+  return isProbablePrime(value) ? "probable-prime" : "composite";
+}
+
+function isPrimeForSearch(value: bigint): boolean {
+  return value < 1n << 64n ? isPrimeDeterministic(value) : isProbablePrime(value);
+}
+
+/** Largest prime strictly below value, or null if none / budget exhausted. */
+export function previousPrime(value: bigint): bigint | null {
+  if (value <= 2n) return null;
+  let candidate = value - 1n;
+  if (candidate === 2n) return 2n;
+  if (candidate % 2n === 0n) candidate -= 1n;
+  for (let i = 0; i < NUMBER_NEIGHBOR_BUDGET && candidate >= 3n; i += 1) {
+    if (isPrimeForSearch(candidate)) return candidate;
+    candidate -= 2n;
+  }
+  return candidate === 2n ? 2n : null;
+}
+
+/** Smallest prime strictly above value, or null if the budget is exhausted. */
+export function nextPrime(value: bigint): bigint | null {
+  if (value < 2n) return 2n;
+  let candidate = value + 1n;
+  if (candidate % 2n === 0n) candidate += 1n;
+  for (let i = 0; i < NUMBER_NEIGHBOR_BUDGET; i += 1) {
+    if (isPrimeForSearch(candidate)) return candidate;
+    candidate += 2n;
+  }
+  return null;
+}
+
+/** Exact pi(x) by sieve of Eratosthenes within NUMBER_PRIME_PI_LIMIT. */
+export function primePiExact(value: bigint): number | null {
+  if (value < 0n || value > BigInt(NUMBER_PRIME_PI_LIMIT)) return null;
+  const limit = Number(value);
+  if (limit < 2) return 0;
+  const composite = new Uint8Array(limit + 1);
+  let count = 0;
+  for (let candidate = 2; candidate <= limit; candidate += 1) {
+    if (composite[candidate] === 1) continue;
+    count += 1;
+    if (candidate * candidate <= limit) {
+      for (let multiple = candidate * candidate; multiple <= limit; multiple += candidate) {
+        composite[multiple] = 1;
+      }
+    }
+  }
+  return count;
+}
+
+/**
+ * x / ln x (or x / (ln x - 1) for Legendre), for 2 <= x <= 10^15 where a
+ * double still represents the result with useful precision.
+ */
+function primePiApproxOf(value: bigint, legendre: boolean): number | null {
+  if (value < 2n || value > 1_000_000_000_000_000n) return null;
+  const x = Number(value);
+  const denominator = Math.log(x) - (legendre ? 1 : 0);
+  return denominator > 0 ? x / denominator : null;
+}
+
+export const NUMBER_COLLATZ_LIMIT = 1_000_000_000_000n;
+export const NUMBER_GOLDBACH_LIMIT = 1_000_000;
+
+/** Collatz trajectory length to 1 and its peak; null outside 1..10^12. */
+export function collatzOf(value: bigint): NumberData["collatz"] {
+  if (value < 1n || value > NUMBER_COLLATZ_LIMIT) return null;
+  let current = value;
+  let peak = value;
+  let steps = 0;
+  while (current !== 1n && steps < 100_000) {
+    current = current % 2n === 0n ? current / 2n : 3n * current + 1n;
+    if (current > peak) peak = current;
+    steps += 1;
+  }
+  return current === 1n ? { steps, peak } : null;
+}
+
+/** Goldbach partition count by sieve; null unless even and 4..10^6. */
+export function goldbachOf(value: bigint): NumberData["goldbach"] {
+  if (value < 4n || value > BigInt(NUMBER_GOLDBACH_LIMIT) || value % 2n !== 0n) return null;
+  const x = Number(value);
+  const composite = new Uint8Array(x + 1);
+  composite[0] = composite[1] = 1;
+  for (let p = 2; p * p <= x; p += 1)
+    if (composite[p] === 0) for (let m = p * p; m <= x; m += p) composite[m] = 1;
+  let count = 0;
+  let first: readonly [number, number] | null = null;
+  let last: readonly [number, number] | null = null;
+  for (let p = 2; p <= x / 2; p += 1) {
+    if (composite[p] === 0 && composite[x - p] === 0) {
+      count += 1;
+      first ??= [p, x - p];
+      last = [p, x - p];
+    }
+  }
+  return first === null || last === null ? null : { count, first, last };
+}
+
+function divisorMedianOf(absolute: bigint): number | null {
+  if (absolute === 0n || absolute > NUMBER_DIVISOR_LIMIT) return null;
+  const list = divisors(absolute);
+  const mid = Math.floor(list.length / 2);
+  return list.length % 2 === 1
+    ? Number(list[mid])
+    : (Number(list[mid - 1]) + Number(list[mid])) / 2;
+}
+
+function countDivisors(factors: readonly { exponent: number }[]): bigint {
+  return factors.reduce((acc, { exponent }) => acc * BigInt(exponent + 1), 1n);
+}
+
+function sumDivisors(factors: readonly { prime: bigint; exponent: number }[]): bigint {
+  return factors.reduce(
+    (acc, { prime, exponent }) => acc * ((prime ** BigInt(exponent + 1) - 1n) / (prime - 1n)),
+    1n,
+  );
+}
+
+function totient(value: bigint, factors: readonly { prime: bigint; exponent: number }[]): bigint {
+  let result = value;
+  for (const { prime } of factors) result = (result / prime) * (prime - 1n);
+  return result;
+}
+
+function mobius(factors: readonly { exponent: number }[]): number {
+  if (factors.some(({ exponent }) => exponent > 1)) return 0;
+  return factors.length % 2 === 0 ? 1 : -1;
+}
+
+function triangularIndexOf(value: bigint): bigint | null {
+  const discriminant = 8n * value + 1n;
+  const root = integerSquareRoot(discriminant);
+  if (root * root !== discriminant) return null;
+  const index = (root - 1n) / 2n;
+  return (index * (index + 1n)) / 2n === value ? index : null;
+}
+
+function digitSum(value: bigint): number {
+  let sum = 0;
+  for (const digit of value.toString()) sum += digit.charCodeAt(0) - 48;
+  return sum;
+}
+
+function digitalRoot(value: bigint): number {
+  if (value === 0n) return 0;
+  const remainder = value % 9n;
+  return remainder === 0n ? 9 : Number(remainder);
+}
+
+/** Exact floor of the square root, by Newton iteration on bigint. */
+export function integerSquareRoot(value: bigint): bigint {
+  if (value < 0n) throw new RangeError("integerSquareRoot expects a non-negative integer.");
+  if (value < 2n) return value;
+  let estimate = 1n << BigInt(Math.ceil(value.toString(2).length / 2));
+  let next = (estimate + value / estimate) >> 1n;
+  while (next < estimate) {
+    estimate = next;
+    next = (estimate + value / estimate) >> 1n;
+  }
+  return estimate;
+}
+
+function perfectSquareRoot(value: bigint): bigint | null {
+  const root = integerSquareRoot(value);
+  return root * root === value ? root : null;
+}
+
+function formatSignedBase(value: bigint, base: number): string {
+  const absolute = value < 0n ? -value : value;
+  const body = absolute.toString(base);
+  return value < 0n ? `-${body}` : body;
+}
+
+const SMALL_PRIMES: readonly bigint[] = (() => {
+  const limit = 1000;
+  const sieve = Array.from({ length: limit + 1 }, () => true);
+  sieve[0] = false;
+  sieve[1] = false;
+  for (let i = 2; i * i <= limit; i += 1)
+    if (sieve[i]) for (let j = i * i; j <= limit; j += i) sieve[j] = false;
+  return sieve.flatMap((isPrime, i) => (isPrime ? [BigInt(i)] : []));
+})();
+
+/**
+ * Full factorization, or null when the Pollard rho budget is exhausted.
+ * A returned factorization always multiplies back to the input; each factor
+ * is prime by deterministic Miller-Rabin below 2^64 and by a 16-base strong
+ * probable-prime test above it.
+ */
+export function factorize(value: bigint): readonly { prime: bigint; exponent: number }[] | null {
+  if (value < 2n) return [];
+  const budget = { remaining: NUMBER_FACTOR_BUDGET };
+  const found: bigint[] = [];
+  if (!split(value, found, budget)) return null;
+  found.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const factors: { prime: bigint; exponent: number }[] = [];
+  for (const prime of found) {
+    const last = factors[factors.length - 1];
+    if (last && last.prime === prime) last.exponent += 1;
+    else factors.push({ prime, exponent: 1 });
+  }
+  return factors;
+}
+
+function split(value: bigint, found: bigint[], budget: { remaining: number }): boolean {
+  let remaining = value;
+  for (const prime of SMALL_PRIMES) {
+    if (prime * prime > remaining) break;
+    while (remaining % prime === 0n) {
+      found.push(prime);
+      remaining /= prime;
+    }
+  }
+  if (remaining === 1n) return true;
+  if (isPrimeForSearch(remaining)) {
+    found.push(remaining);
+    return true;
+  }
+  const divisor = pollardRho(remaining, budget);
+  if (divisor === null) return false;
+  return split(divisor, found, budget) && split(remaining / divisor, found, budget);
+}
+
+function gcd(a: bigint, b: bigint): bigint {
+  let x = a < 0n ? -a : a;
+  let y = b < 0n ? -b : b;
+  while (y !== 0n) {
+    const next = x % y;
+    x = y;
+    y = next;
+  }
+  return x;
+}
+
+function modPow(base: bigint, exponent: bigint, modulus: bigint): bigint {
+  let result = 1n;
+  let factor = base % modulus;
+  let power = exponent;
+  while (power > 0n) {
+    if (power & 1n) result = (result * factor) % modulus;
+    factor = (factor * factor) % modulus;
+    power >>= 1n;
+  }
+  return result;
+}
+
+/**
+ * Deterministic Miller-Rabin for n < 2^64 using the known 7-base set
+ * {2, 325, 9375, 28178, 450775, 9780504, 1795265022}. Above 2^64 it only
+ * proves compositeness by small factors and otherwise returns false;
+ * callers use isProbablePrime there.
+ */
+export function isPrimeDeterministic(value: bigint): boolean {
+  if (value < 2n) return false;
+  for (const prime of SMALL_PRIMES) {
+    if (value === prime) return true;
+    if (value % prime === 0n) return false;
+    if (prime * prime > value) return true;
+  }
+  if (value >= 1n << 64n) return false;
+  return millerRabin(value, [2n, 325n, 9375n, 28178n, 450775n, 9780504n, 1795265022n]);
+}
+
+/** Strong probable-prime test with the first 16 prime bases (any size). */
+export function isProbablePrime(value: bigint): boolean {
+  if (value < 2n) return false;
+  for (const prime of SMALL_PRIMES.slice(0, 16)) {
+    if (value === prime) return true;
+    if (value % prime === 0n) return false;
+  }
+  return millerRabin(value, SMALL_PRIMES.slice(0, 16));
+}
+
+function millerRabin(value: bigint, bases: readonly bigint[]): boolean {
+  let d = value - 1n;
+  let r = 0;
+  while ((d & 1n) === 0n) {
+    d >>= 1n;
+    r += 1;
+  }
+  for (const base of bases) {
+    const a = base % value;
+    if (a === 0n) continue;
+    let x = modPow(a, d, value);
+    if (x === 1n || x === value - 1n) continue;
+    let composite = true;
+    for (let i = 1; i < r; i += 1) {
+      x = (x * x) % value;
+      if (x === value - 1n) {
+        composite = false;
+        break;
+      }
+    }
+    if (composite) return false;
+  }
+  return true;
+}
+
+/** Pollard's rho with Brent cycle detection and batched gcd. */
+function pollardRho(value: bigint, budget: { remaining: number }): bigint | null {
+  if (value % 2n === 0n) return 2n;
+  for (let attempt = 1n; ; attempt += 1n) {
+    const c = attempt;
+    let y = 2n + attempt;
+    let r = 1;
+    let q = 1n;
+    let g = 1n;
+    let x = 0n;
+    let ys = 0n;
+    const step = (v: bigint): bigint => (v * v + c) % value;
+    while (g === 1n) {
+      x = y;
+      for (let i = 0; i < r; i += 1) y = step(y);
+      let k = 0;
+      while (k < r && g === 1n) {
+        ys = y;
+        const batch = Math.min(128, r - k);
+        for (let i = 0; i < batch; i += 1) {
+          y = step(y);
+          const diff = x > y ? x - y : y - x;
+          if (diff !== 0n) q = (q * diff) % value;
+        }
+        g = gcd(q, value);
+        k += batch;
+        budget.remaining -= batch;
+        if (budget.remaining <= 0) return null;
+      }
+      r *= 2;
+    }
+    if (g === value) {
+      do {
+        ys = step(ys);
+        const diff = x > ys ? x - ys : ys - x;
+        g = gcd(diff, value);
+        budget.remaining -= 1;
+        if (budget.remaining <= 0) return null;
+      } while (g === 1n);
+    }
+    if (g !== value) return g;
+  }
+}
+
+function divisors(value: bigint): readonly bigint[] {
+  if (value === 0n) return [];
+  const lower: bigint[] = [];
+  const upper: bigint[] = [];
+  for (let candidate = 1n; candidate * candidate <= value; candidate += 1n) {
+    if (value % candidate !== 0n) continue;
+    lower.push(candidate);
+    const pair = value / candidate;
+    if (pair !== candidate) upper.push(pair);
+  }
+  return [...lower, ...upper.toReversed()];
+}
+
+/**
+ * Named classifications of an integer, shown only when the number belongs
+ * to the class. Definitions (all exact, bigint):
+ * prime / probable prime / composite / semiprime (product of two primes) /
+ * squarefree (no squared prime factor) / prime power (p^k, k>=2) /
+ * perfect, abundant, deficient (sigma(n) vs 2n) / amicable (partner shown) /
+ * perfect square / perfect cube / triangular / pentagonal / hexagonal /
+ * tetrahedral / square pyramidal / pronic (k(k+1)) / Fibonacci / Lucas /
+ * Catalan / Mersenne number (2^k-1) / Mersenne prime / Fermat number
+ * (2^(2^k)+1) / factorial / primorial / power of two / palindrome /
+ * Harshad (divisible by digit sum) / narcissistic (sum of digits^digits) /
+ * happy (iterated digit squares reach 1) / Kaprekar / Smith (digit sum
+ * equals sum of prime factor digits) / evil / odious (binary popcount
+ * parity) / pernicious (popcount prime) / twin prime / cousin prime /
+ * sexy prime / Sophie Germain prime (2p+1 prime) / safe prime ((p-1)/2
+ * prime) / polite (sum of consecutive positive integers, not a power of 2).
+ */
+function classificationsOf(
+  value: bigint,
+  absolute: bigint,
+  factors: readonly { prime: bigint; exponent: number }[] | null,
+  primality: Primality | null,
+): readonly string[] {
+  const names: string[] = [];
+  if (value === 0n) names.push("zero");
+  if (primality === "prime") names.push("prime");
+  if (primality === "probable-prime") names.push("probable prime");
+  if (primality === "composite") names.push("composite");
+  if (factors !== null && value > 1n) {
+    const total = factors.reduce((acc, f) => acc + f.exponent, 0);
+    if (total === 2) names.push("semiprime");
+    if (factors.every((f) => f.exponent === 1)) names.push("squarefree");
+    if (factors.length === 1 && (factors[0]?.exponent ?? 0) >= 2) names.push("prime power");
+    const sigma = sumDivisors(factors);
+    if (sigma === 2n * value) names.push("perfect");
+    else if (sigma > 2n * value) names.push("abundant");
+    else names.push("deficient");
+    const partner = amicablePartnerOf(value, factors);
+    if (partner !== null) names.push(`amicable (with ${partner})`);
+    if (isSmith(value, factors)) names.push("Smith");
+  }
+  if (primality === "prime" || primality === "probable-prime") {
+    if (isPrimeForSearch(value - 2n) || isPrimeForSearch(value + 2n)) names.push("twin prime");
+    if (isPrimeForSearch(value - 4n) || isPrimeForSearch(value + 4n)) names.push("cousin prime");
+    if (isPrimeForSearch(value - 6n) || isPrimeForSearch(value + 6n)) names.push("sexy prime");
+    if (isPrimeForSearch(2n * value + 1n)) names.push("Sophie Germain prime");
+    if (value > 2n && isPrimeForSearch((value - 1n) / 2n)) names.push("safe prime");
+  }
+  if (perfectSquareRoot(absolute) !== null) names.push("perfect square");
+  if (integerCubeRoot(absolute) ** 3n === absolute) names.push("perfect cube");
+  if (triangularIndexOf(absolute) !== null) names.push("triangular");
+  if (isPolygonal(absolute, 5)) names.push("pentagonal");
+  if (isPolygonal(absolute, 6)) names.push("hexagonal");
+  if (isTetrahedral(absolute)) names.push("tetrahedral");
+  if (isSquarePyramidal(absolute)) names.push("square pyramidal");
+  if (isPronic(absolute)) names.push("pronic");
+  if (isFibonacci(absolute)) names.push("Fibonacci");
+  if (isLucas(absolute)) names.push("Lucas");
+  if (isCatalan(absolute)) names.push("Catalan");
+  if (value > 0n && (value & (value + 1n)) === 0n) {
+    names.push("Mersenne number");
+    if (primality === "prime" || primality === "probable-prime") names.push("Mersenne prime");
+  }
+  if (isFermatNumber(value)) names.push("Fermat number");
+  if (value > 0n && (value & (value - 1n)) === 0n) names.push("power of two");
+  if (value > 1n && isFactorial(value)) names.push("factorial");
+  if (value > 1n && isPrimorial(value)) names.push("primorial");
+  const text = absolute.toString();
+  if (text.length > 1 && text === [...text].toReversed().join("")) names.push("palindrome");
+  if (value > 0n && digitSum(absolute) > 0 && value % BigInt(digitSum(absolute)) === 0n)
+    names.push("Harshad");
+  if (isNarcissistic(absolute)) names.push("narcissistic");
+  if (value > 0n && isHappy(value)) names.push("happy");
+  if (isKaprekar(absolute)) names.push("Kaprekar");
+  if (value > 0n) {
+    const popcount = [...value.toString(2)].filter((bit) => bit === "1").length;
+    names.push(popcount % 2 === 0 ? "evil" : "odious");
+    if (isPrimeForSearch(BigInt(popcount))) names.push("pernicious");
+    if ((value & (value - 1n)) !== 0n) names.push("polite");
+  }
+  return names;
+}
+
+function isSmith(value: bigint, factors: readonly { prime: bigint; exponent: number }[]): boolean {
+  if (factors.length === 1 && factors[0]?.exponent === 1) return false;
+  const factorDigitSum = factors.reduce((acc, f) => acc + digitSum(f.prime) * f.exponent, 0);
+  return digitSum(value) === factorDigitSum;
+}
+
+function isLucas(value: bigint): boolean {
+  // n is a Lucas number iff 5n^2+20 or 5n^2-20 is a perfect square (n != 1 handled by both).
+  const a = 5n * value * value + 20n;
+  const b = 5n * value * value - 20n;
+  return perfectSquareRoot(a) !== null || (b >= 0n && perfectSquareRoot(b) !== null);
+}
+
+function isCatalan(value: bigint): boolean {
+  if (value === 0n) return false;
+  let catalan = 1n;
+  for (let n = 0n; catalan <= value; n += 1n) {
+    if (catalan === value) return true;
+    catalan = (catalan * 2n * (2n * n + 1n)) / (n + 2n);
+  }
+  return false;
+}
+
+function isFermatNumber(value: bigint): boolean {
+  if (value < 3n) return false;
+  const shifted = value - 1n;
+  if ((shifted & (shifted - 1n)) !== 0n) return false;
+  const exponent = BigInt(shifted.toString(2).length - 1);
+  return (exponent & (exponent - 1n)) === 0n;
+}
+
+function isPrimorial(value: bigint): boolean {
+  let product = 1n;
+  for (const prime of SMALL_PRIMES) {
+    product *= prime;
+    if (product === value) return true;
+    if (product > value) return false;
+  }
+  let candidate = 1009n;
+  while (product <= value) {
+    if (isPrimeDeterministic(candidate)) {
+      product *= candidate;
+      if (product === value) return true;
+    }
+    candidate += 2n;
+  }
+  return false;
+}
+
+function isNarcissistic(value: bigint): boolean {
+  const digits = value.toString();
+  const power = BigInt(digits.length);
+  let sum = 0n;
+  for (const digit of digits) sum += BigInt(digit) ** power;
+  return sum === value;
+}
+
+function isHappy(value: bigint): boolean {
+  let current = value;
+  const seen = new Set<bigint>();
+  while (current !== 1n && !seen.has(current)) {
+    seen.add(current);
+    let sum = 0n;
+    for (const digit of current.toString()) sum += BigInt(digit) ** 2n;
+    current = sum;
+  }
+  return current === 1n;
+}
+
+function isKaprekar(value: bigint): boolean {
+  if (value < 1n) return false;
+  const square = (value * value).toString();
+  for (let cut = 1; cut < square.length; cut += 1) {
+    const left = BigInt(square.slice(0, cut));
+    const right = BigInt(square.slice(cut));
+    if (right > 0n && left + right === value) return true;
+  }
+  return value === 1n;
+}
+
+function isPronic(value: bigint): boolean {
+  const root = integerSquareRoot(value);
+  return root * (root + 1n) === value;
+}
+
+function isTetrahedral(value: bigint): boolean {
+  // n(n+1)(n+2)/6 = value; binary search n.
+  let lo = 0n;
+  let hi = 1n;
+  while ((hi * (hi + 1n) * (hi + 2n)) / 6n < value) hi *= 2n;
+  while (lo <= hi) {
+    const mid = (lo + hi) / 2n;
+    const current = (mid * (mid + 1n) * (mid + 2n)) / 6n;
+    if (current === value) return true;
+    if (current < value) lo = mid + 1n;
+    else hi = mid - 1n;
+  }
+  return false;
+}
+
+function isSquarePyramidal(value: bigint): boolean {
+  // n(n+1)(2n+1)/6 = value; binary search n.
+  let lo = 0n;
+  let hi = 1n;
+  while ((hi * (hi + 1n) * (2n * hi + 1n)) / 6n < value) hi *= 2n;
+  while (lo <= hi) {
+    const mid = (lo + hi) / 2n;
+    const current = (mid * (mid + 1n) * (2n * mid + 1n)) / 6n;
+    if (current === value) return true;
+    if (current < value) lo = mid + 1n;
+    else hi = mid - 1n;
+  }
+  return false;
+}
+
+export function integerCubeRoot(value: bigint): bigint {
+  if (value < 0n) throw new RangeError("integerCubeRoot expects a non-negative integer.");
+  if (value < 2n) return value;
+  let estimate = 1n << BigInt(Math.ceil(value.toString(2).length / 3));
+  let next = (2n * estimate + value / (estimate * estimate)) / 3n;
+  while (next < estimate) {
+    estimate = next;
+    next = (2n * estimate + value / (estimate * estimate)) / 3n;
+  }
+  while ((estimate + 1n) ** 3n <= value) estimate += 1n;
+  while (estimate ** 3n > value) estimate -= 1n;
+  return estimate;
+}
+
+function isFibonacci(value: bigint): boolean {
+  const a = 5n * value * value + 4n;
+  const b = 5n * value * value - 4n;
+  return perfectSquareRoot(a) !== null || (b >= 0n && perfectSquareRoot(b) !== null);
+}
+
+function isPolygonal(value: bigint, sides: number): boolean {
+  if (value === 0n) return true;
+  const s = BigInt(sides);
+  const discriminant = (s - 4n) ** 2n + 8n * (s - 2n) * value;
+  const root = integerSquareRoot(discriminant);
+  if (root * root !== discriminant) return false;
+  const numerator = root + (s - 4n);
+  const denominator = 2n * (s - 2n);
+  if (numerator % denominator !== 0n) return false;
+  const index = numerator / denominator;
+  return ((s - 2n) * index * index - (s - 4n) * index) / 2n === value;
+}
+
+function isFactorial(value: bigint): boolean {
+  let remaining = value;
+  for (let divisor = 2n; remaining > 1n; divisor += 1n) {
+    if (remaining % divisor !== 0n) return false;
+    remaining /= divisor;
+  }
+  return value > 1n;
+}
+
+/** The amicable partner of value, or null when value is not amicable. */
+export function amicablePartnerOf(
+  value: bigint,
+  factors: readonly { prime: bigint; exponent: number }[] | null,
+): bigint | null {
+  if (value <= 0n || factors === null) return null;
+  const partner = sumDivisors(factors) - value;
+  if (partner <= 0n || partner === value) return null;
+  const partnerFactors = factorize(partner);
+  if (partnerFactors === null) return null;
+  return sumDivisors(partnerFactors) - partner === value ? partner : null;
+}

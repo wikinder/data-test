@@ -1,2 +1,7 @@
-.wrangler/
 node_modules/
+.next/
+out/
+.nx/
+coverage/
+*.tsbuildinfo
+.DS_Store

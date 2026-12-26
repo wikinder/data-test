@@ -1,15 +1,27 @@
 {
-  "name": "data",
+  "name": "wikinder-data",
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "deploy": "wrangler deploy",
-    "start": "wrangler dev"
-  },
-  "dependencies": {
-    "hono": "^4.8.9"
+    "build": "nx run-many -t build",
+    "check": "knip && nx run-many -t typecheck,test,lint,build",
+    "dev": "nx run web:dev",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "knip": "knip",
+    "lint": "nx run-many -t lint",
+    "preview": "nx run web:server",
+    "test": "nx run-many -t test",
+    "typecheck": "nx run-many -t typecheck"
   },
   "devDependencies": {
-    "wrangler": "^4.26.0"
-  }
+    "knip": "6.56.2",
+    "nx": "24.1.1",
+    "oxfmt": "0.83.0",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": ">=20.9"
+  },
+  "packageManager": "pnpm@12.30.1"
 }

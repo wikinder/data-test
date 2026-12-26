@@ -1,0 +1,27 @@
+{
+  "name": "web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev",
+    "lint": "oxlint app e2e next.config.ts",
+    "preview": "serve -l tcp://127.0.0.1:4321 out",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:browser": "node e2e/browser-check.mjs"
+  },
+  "dependencies": {
+    "@wikinder/domain": "workspace:*",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "oxlint": "1.98.0",
+    "serve": "14.2.8",
+    "typescript": "6.0.3"
+  }
+}
