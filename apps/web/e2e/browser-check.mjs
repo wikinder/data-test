@@ -304,6 +304,10 @@ async function main() {
     );
     check("input interpretation pod", await waitForText("Input interpretation"));
     check("factorization pod", await waitForText("Prime factorization"));
+    check(
+      "document title is factorization",
+      await evaluate(`document.title === "42 = 2 × 3 × 7 | Data"`),
+    );
     await navigate(`${base}/`);
     check("top page all inputs", await evaluate(`document.querySelectorAll("input").length === 8`));
 

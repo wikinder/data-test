@@ -7,6 +7,7 @@ export type Described =
       ok: true;
       title: string;
       interpretation: string;
+      documentTitle: string;
       canonicalQueryValue: string;
       rows: readonly Row[];
       swatch?: string;
@@ -94,7 +95,24 @@ export function describeInteger(input: string): Described {
     ok: true,
     title: `Integer ${d.canonical}`,
     interpretation: `integer ${d.canonical}`,
+    documentTitle: factorizationTitle(d),
     canonicalQueryValue: d.canonical,
     rows,
   };
+}
+
+/** e.g. "42 = 2 × 3 × 7", "97 is prime", "-12 = -(2^2 × 3)". */
+function factorizationTitle(d: {
+  canonical: string;
+  primeFactors: readonly { prime: bigint; exponent: number }[] | null;
+  isPrime: boolean | null;
+}): string {
+  if (d.isPrime) return `${d.canonical} is prime`;
+  if (d.primeFactors === null || d.primeFactors.length === 0) return `Integer ${d.canonical}`;
+  const product = d.primeFactors
+    .map(({ prime, exponent }) => (exponent === 1 ? `${prime}` : `${prime}^${exponent}`))
+    .join(" × ");
+  return d.canonical.startsWith("-")
+    ? `${d.canonical} = -(${product})`
+    : `${d.canonical} = ${product}`;
 }

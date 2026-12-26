@@ -258,6 +258,9 @@ function ResultPanel({ category, input }: { category: Category; input: string })
         () => null,
         () => null,
       );
+  useEffect(() => {
+    if (result?.ok) document.title = `${result.documentTitle} | Data`;
+  }, [result]);
   if (result === null)
     return (
       <section aria-live="polite">
@@ -641,6 +644,7 @@ function describe(
         ok: true,
         title: `Date ${d.canonical}`,
         interpretation: `calendar date ${d.canonical} (${d.weekday})`,
+        documentTitle: `${d.canonical} (${d.weekday})`,
         canonicalQueryValue: d.canonical,
         rows: [
           ["Canonical", d.canonical],
@@ -689,6 +693,7 @@ function describe(
         ok: true,
         title: `Color ${d.canonical}`,
         interpretation: `sRGB color ${d.canonical}`,
+        documentTitle: `${d.canonical} ${d.nearestNamedColor.name}`,
         canonicalQueryValue: d.hex,
         swatch: d.canonical,
         rows: [
@@ -753,6 +758,7 @@ function describe(
         ok: true,
         title: `Unicode ${d.character} ${d.canonical}`,
         interpretation: `Unicode character ${d.character} (${d.canonical})`,
+        documentTitle: `${d.character} ${d.canonical}`,
         canonicalQueryValue: d.queryValue,
         rows: unicodeRows(d, nameOf, classesOf),
       };
@@ -765,6 +771,7 @@ function describe(
         ok: true,
         title: `Emoji ${d.canonical}`,
         interpretation: `emoji ${d.canonical}`,
+        documentTitle: d.canonical,
         canonicalQueryValue: d.canonical,
         rows: [
           ...emojiNameRows(d, emojiNameOf),
@@ -797,6 +804,7 @@ function describe(
         ok: true,
         title: "Chess position",
         interpretation: `chess position, ${d.sideToMove} to move (FEN)`,
+        documentTitle: `Chess: ${d.sideToMove} to move, ${d.status}`,
         canonicalQueryValue: d.canonical,
         rows: [
           ["Side to move", d.sideToMove],
@@ -832,6 +840,7 @@ function describe(
         ok: true,
         title: "Shogi position",
         interpretation: `shogi position, ${d.sideToMove} to move (SFEN)`,
+        documentTitle: `Shogi: ${d.sideToMove} to move, ${d.status}`,
         canonicalQueryValue: d.canonical,
         rows: [
           ["Side to move", d.sideToMove],
@@ -937,6 +946,7 @@ function describeKanji(d: KanjiData, nameOf: NameOf, classesOf: ClassesOf): Desc
     ok: true,
     title: `Kanji ${d.character} ${d.canonical}`,
     interpretation: `kanji ${d.character} (${d.canonical})`,
+    documentTitle: `${d.character} ${d.canonical}`,
     canonicalQueryValue: d.character,
     rows,
   };
