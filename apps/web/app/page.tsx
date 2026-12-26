@@ -427,12 +427,24 @@ function relatedLinks(
       case "unicode": {
         const cp = Number.parseInt(canonical, 16);
         if (!Number.isInteger(cp)) return [];
-        return [cp - 1, cp + 1]
+        const links: { label: string; value: string; category?: Category }[] = [cp - 1, cp + 1]
           .filter((v) => v >= 0 && v <= 0x10ffff)
           .map((v) => {
             const hex = v.toString(16).toUpperCase();
             return { label: `U+${hex}`, value: hex };
           });
+        const isCjk =
+          (cp >= 0x3400 && cp <= 0x4dbf) ||
+          (cp >= 0x4e00 && cp <= 0x9fff) ||
+          (cp >= 0x20000 && cp <= 0x2fa1f) ||
+          (cp >= 0x30000 && cp <= 0x323af);
+        if (isCjk)
+          links.push({
+            label: `Kanji ${String.fromCodePoint(cp)}`,
+            value: String.fromCodePoint(cp),
+            category: "kanji",
+          });
+        return links;
       }
       case "color": {
         const m = /^#([0-9a-f]{6})$/i.exec(canonical);
