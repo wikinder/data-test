@@ -1283,6 +1283,7 @@ function unicodeRows(d: UnicodeData, nameOf: NameOf, classesOf: ClassesOf): Row[
     ["Code point (binary)", d.codePointBinary],
     ["Code point (octal)", d.codePointOctal],
     ["Assigned", String(d.isAssigned)],
+    ["Printable", String(d.isPrintable)],
     ["Previous code point", d.previousCodePoint ?? "none"],
     ["Next code point", d.nextCodePoint ?? "none"],
   ];

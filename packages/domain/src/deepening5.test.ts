@@ -475,3 +475,12 @@ describe("multiply perfect and superperfect", () => {
     expect(classificationsOfInput("6")).not.toContain("superperfect");
   });
 });
+
+describe("unicode printable", () => {
+  it("letters printable, controls not", () => {
+    const a = parseUnicode("41");
+    expect(a.ok && a.value.isPrintable).toBe(true);
+    const nul = parseUnicode("0");
+    expect(nul.ok && nul.value.isPrintable).toBe(false);
+  });
+});

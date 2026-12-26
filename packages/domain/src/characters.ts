@@ -38,6 +38,8 @@ export interface UnicodeData {
   readonly codePointOctal: string;
   /** Whether the code point is assigned (general category is not Cn). */
   readonly isAssigned: boolean;
+  /** Assigned and not a control/format/private-use/line-separator character. */
+  readonly isPrintable: boolean;
   /** Neighboring code points as "U+XXXX char", null at the ends / surrogates. */
   readonly previousCodePoint: string | null;
   readonly nextCodePoint: string | null;
@@ -320,6 +322,7 @@ export function parseUnicode(input: string): Result<UnicodeData> {
     codePointBinary: codePoint.toString(2),
     codePointOctal: codePoint.toString(8),
     isAssigned: (categoryEntry?.[0] ?? "Cn") !== "Cn",
+    isPrintable: !["Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"].includes(categoryEntry?.[0] ?? "Cn"),
     previousCodePoint: neighborLabel(codePoint - 1),
     nextCodePoint: neighborLabel(codePoint + 1),
   });
