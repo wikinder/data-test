@@ -969,6 +969,7 @@ function describe(
           ["Zodiac sign", d.zodiacSign],
           ["Season (northern hemisphere)", d.season],
           ["Friday the 13th", String(d.isFriday13th)],
+          ["Next Friday the 13th", `${d.nextFriday13th} (in ${d.daysUntilNextFriday13th} days)`],
           ["Moon age (approx)", `${d.moonAgeApprox.toFixed(1)} days`],
           ["Moon illumination (approx)", `${(d.moonIlluminationApprox * 100).toFixed(1)}%`],
           ["Islamic calendar", d.otherCalendars.islamic ?? "out of range"],

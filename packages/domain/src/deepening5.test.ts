@@ -443,3 +443,13 @@ describe("large input robustness", () => {
     expect(parseInteger("1".repeat(1001)).ok).toBe(false);
   });
 });
+
+describe("next Friday the 13th", () => {
+  it("finds the next one strictly after", () => {
+    const r = parseDate("2026-12-26");
+    expect(r.ok && r.value.nextFriday13th).toBe("2027-08-13");
+    const onDay = parseDate("2027-08-13");
+    expect(onDay.ok && onDay.value.isFriday13th).toBe(true);
+    expect(onDay.ok && onDay.value.nextFriday13th).not.toBe("2027-08-13");
+  });
+});

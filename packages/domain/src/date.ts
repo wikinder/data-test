@@ -90,6 +90,9 @@ export interface DateData {
   /** Meteorological season, northern hemisphere. */
   readonly season: string;
   readonly isFriday13th: boolean;
+  /** Next Friday the 13th strictly after this date, and days until it. */
+  readonly nextFriday13th: string;
+  readonly daysUntilNextFriday13th: number;
   /**
    * Approximate moon age in days and illuminated fraction, from the mean
    * synodic month anchored at the 2000-01-06 new moon. Approximation only.
@@ -259,6 +262,7 @@ export function parseDate(input: string): Result<DateData> {
     zodiacSign: zodiacSignOf(month, day),
     season: ["Winter","Winter","Spring","Spring","Spring","Summer","Summer","Summer","Autumn","Autumn","Autumn","Winter"][month - 1]!,
     isFriday13th: weekdayIndex === 5 && day === 13,
+    ...nextFriday13thOf(epochDays),
     moonAgeApprox: moonAgeApprox(epochDays),
     moonIlluminationApprox:
       (1 - Math.cos((2 * Math.PI * moonAgeApprox(epochDays)) / 29.530588853)) / 2,
@@ -589,4 +593,20 @@ function zodiacSignOf(month: number, day: number): string {
   const md = month * 100 + day;
   for (const [until, sign] of ZODIAC_SIGNS) if (md <= until) return sign;
   return "Capricorn";
+}
+
+function nextFriday13thOf(epochDays: number): {
+  nextFriday13th: string;
+  daysUntilNextFriday13th: number;
+} {
+  for (let offset = 1; offset <= 500; offset += 1) {
+    const candidate = epochDays + offset;
+    if (mod(candidate + 4, 7) !== 5) continue;
+    const civil = civilFromDays(candidate);
+    if (civil.day !== 13) continue;
+    const y = String(civil.year).padStart(4, "0");
+    const m = String(civil.month).padStart(2, "0");
+    return { nextFriday13th: `${y}-${m}-13`, daysUntilNextFriday13th: offset };
+  }
+  throw new Error("unreachable: a Friday 13th occurs within 500 days");
 }
