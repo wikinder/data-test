@@ -324,3 +324,14 @@ describe("property checks", () => {
     );
   });
 });
+
+describe("classification performance regression", () => {
+  it("large integers classify quickly", () => {
+    const start = Date.now();
+    const r = parseInteger("1111111111111111111");
+    expect(r.ok).toBe(true);
+    const semiprime = parseInteger("1000000016000000063");
+    expect(semiprime.ok).toBe(true);
+    expect(Date.now() - start).toBeLessThan(10000);
+  });
+});

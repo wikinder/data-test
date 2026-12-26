@@ -1095,6 +1095,7 @@ export function sqrtContinuedFractionOf(value: bigint): IntegerData["sqrtContinu
     d = (value - m * m) / d;
     a = (a0 + m) / d;
     period.push(a);
+    if (period.length > 100_000) return null;
   } while (a !== 2n * a0);
   return { a0, period };
 }
@@ -1298,21 +1299,21 @@ function isEuclidNumber(value: bigint): boolean {
 
 function isLeyland(value: bigint): boolean {
   if (value < 17n) return false;
-  for (let x = 2n; x ** 2n < value; x += 1n) {
-    for (let y = 2n; ; y += 1n) {
+  // x^y + y^x with y >= 2 gives 2^x < value, so x is at most log2(value).
+  for (let x = 2n; 2n ** x < value; x += 1n) {
+    for (let y = 2n; y <= x; y += 1n) {
       const sum = x ** y + y ** x;
       if (sum === value) return true;
-      if (sum > value && y >= x) break;
-      if (y > 64n) break;
+      if (sum > value) break;
     }
-    if (x > 10000n) break;
   }
   return false;
 }
 
 function isVampire(value: bigint): boolean {
   const text = value.toString();
-  if (text.length % 2 !== 0 || text.length < 4) return false;
+  // Fang search is exponential in digits; bound it to 10 digits.
+  if (text.length % 2 !== 0 || text.length < 4 || text.length > 10) return false;
   const half = text.length / 2;
   const sorted = [...text].toSorted().join("");
   const low = 10n ** BigInt(half - 1);
