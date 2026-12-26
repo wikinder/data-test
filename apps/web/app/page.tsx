@@ -1004,6 +1004,10 @@ function describe(
           ["Rata Die", String(d.rataDie)],
           ["ISO weeks in year", String(d.isoWeeksInYear)],
           ["ISO week date", d.isoWeekDate],
+          ["ISO week", `${d.isoWeekYear}-W${String(d.isoWeek).padStart(2, "0")}`],
+          ["ISO weekday", String(d.isoWeekday)],
+          ["Days since 0001-01-01", String(d.daysSinceYearOne)],
+          ["Days since year start", String(d.daysSinceYearStart)],
           ["Nth weekday of month", d.nthWeekdayOfMonth],
           ["Last such weekday of month", String(d.isLastWeekdayOfMonth)],
           ["Easter Sunday (Western)", d.easterSunday],
@@ -1047,6 +1051,13 @@ function describe(
         rows: [
           ["Canonical", d.canonical],
           ["RGB", `${d.rgb.red}, ${d.rgb.green}, ${d.rgb.blue}`],
+          ["CSS rgb()", `rgb(${d.rgb.red} ${d.rgb.green} ${d.rgb.blue})`],
+          [
+            "CSS hsl()",
+            `hsl(${format(d.hsl.hue)} ${formatPercent(d.hsl.saturation)} ${formatPercent(d.hsl.lightness)})`,
+          ],
+          ["Hex with alpha (opaque)", `#${d.hex}FF`],
+          ["Short hex", shortHex(d.hex)],
           [
             "HSL",
             `${format(d.hsl.hue)}°, ${formatPercent(d.hsl.saturation)}, ${formatPercent(d.hsl.lightness)}`,
@@ -1132,11 +1143,13 @@ function describe(
       const result = parseEmoji(input);
       if (!result.ok) return result;
       const d = result.value;
+      const emojiEntry = emojiNameOf(d.codePoints.map((cp) => Number.parseInt(cp.slice(2), 16)));
       return {
         ok: true,
-        title: `Emoji ${d.canonical}`,
+        title: emojiEntry === null ? `Emoji ${d.canonical}` : `Emoji ${d.canonical} ${emojiEntry.cldrName}`,
         interpretation: d.canonical,
-        documentTitle: d.canonical,
+        documentTitle:
+          emojiEntry === null ? d.canonical : `${d.canonical} ${emojiEntry.cldrName}`,
         canonicalQueryValue: d.canonical,
         rows: [
           ...emojiNameRows(d, emojiNameOf),
@@ -1398,6 +1411,14 @@ function format(value: number, digits = 2): string {
 
 function formatPercent(value: number): string {
   return `${format(value * 100)}%`;
+}
+
+/** #RRGGBB shortened to #RGB when each pair repeats, else "none". */
+function shortHex(hex: string): string {
+  const pairs = [hex.slice(0, 2), hex.slice(2, 4), hex.slice(4, 6)];
+  return pairs.every((pair) => pair[0] === pair[1])
+    ? `#${pairs.map((pair) => pair[0]).join("")}`
+    : "none";
 }
 
 function formatCodePoint(codePoint: number): string {
