@@ -128,6 +128,10 @@ export interface IntegerData {
   /** Base 36 and factorial number system representations of |n|. */
   readonly base36: string;
   readonly factorialNumberSystem: string;
+  /** n! for 0 <= n <= 100; null beyond. */
+  readonly factorialValue: bigint | null;
+  /** Triangular number T_n = n(n+1)/2 for n >= 0; null for n < 0. */
+  readonly triangularValue: bigint | null;
 }
 
 export const INTEGER_TWIN_LIMIT = 10_000_000;
@@ -251,6 +255,8 @@ export function parseInteger(input: string): Result<IntegerData> {
     englishName: englishNameOf(value),
     base36: absolute.toString(36).toUpperCase(),
     factorialNumberSystem: factorialNumberSystemOf(absolute),
+    factorialValue: factorialValueOf(value),
+    triangularValue: value < 0n ? null : (value * (value + 1n)) / 2n,
   });
 }
 
@@ -1425,4 +1431,11 @@ function isCircularPrime(text: string): boolean {
     if (!isPrimeForSearch(BigInt(rotated))) return false;
   }
   return true;
+}
+
+function factorialValueOf(value: bigint): bigint | null {
+  if (value < 0n || value > 100n) return null;
+  let result = 1n;
+  for (let i = 2n; i <= value; i += 1n) result *= i;
+  return result;
 }

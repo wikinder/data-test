@@ -123,6 +123,9 @@ export function describeInteger(input: string): Described {
   if (d.englishName !== null) rows.push(["English name", d.englishName]);
   rows.push(["Base 36", d.base36]);
   rows.push(["Factorial number system", d.factorialNumberSystem]);
+  if (d.factorialValue !== null) rows.push(["Factorial n!", String(d.factorialValue)]);
+  if (d.triangularValue !== null)
+    rows.push(["Triangular number T_n", String(d.triangularValue)]);
   rows.push([
     "Divisors",
     d.divisors === null

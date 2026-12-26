@@ -453,3 +453,15 @@ describe("next Friday the 13th", () => {
     expect(onDay.ok && onDay.value.nextFriday13th).not.toBe("2027-08-13");
   });
 });
+
+describe("factorial and triangular values", () => {
+  it("computes n! and T_n within bounds", () => {
+    const r = parseInteger("10");
+    expect(r.ok && r.value.factorialValue).toBe(3628800n);
+    expect(r.ok && r.value.triangularValue).toBe(55n);
+    const big = parseInteger("101");
+    expect(big.ok && big.value.factorialValue).toBeNull();
+    const neg = parseInteger("-3");
+    expect(neg.ok && neg.value.triangularValue).toBeNull();
+  });
+});
