@@ -398,7 +398,7 @@ export function nearestNamedColor(rgb: Rgb): ColorData["nearestNamedColor"] {
   return best;
 }
 
-export function rgbToYiq(rgb: Rgb): ColorData["yiq"] {
+function rgbToYiq(rgb: Rgb): ColorData["yiq"] {
   return {
     y: 0.299 * rgb.red + 0.587 * rgb.green + 0.114 * rgb.blue,
     i: 0.596 * rgb.red - 0.274 * rgb.green - 0.322 * rgb.blue,
@@ -406,7 +406,7 @@ export function rgbToYiq(rgb: Rgb): ColorData["yiq"] {
   };
 }
 
-export function rgbToYcbcr(rgb: Rgb): ColorData["ycbcr"] {
+function rgbToYcbcr(rgb: Rgb): ColorData["ycbcr"] {
   return {
     y: 0.299 * rgb.red + 0.587 * rgb.green + 0.114 * rgb.blue,
     cb: 128 - 0.168736 * rgb.red - 0.331264 * rgb.green + 0.5 * rgb.blue,
@@ -424,9 +424,12 @@ function mixScale(rgb: Rgb, target: Rgb): readonly [string, string, string] {
   return [mix(0.25), mix(0.5), mix(0.75)];
 }
 
-export function nearestWebsafe(rgb: Rgb): ColorData["websafe"] {
-  const snap = (channel: number): number => Math.round(channel / 51) * 51;
-  const snapped = { red: snap(rgb.red), green: snap(rgb.green), blue: snap(rgb.blue) };
+function nearestWebsafe(rgb: Rgb): ColorData["websafe"] {
+  const snapped = {
+    red: Math.round(rgb.red / 51) * 51,
+    green: Math.round(rgb.green / 51) * 51,
+    blue: Math.round(rgb.blue / 51) * 51,
+  };
   return {
     hex: rgbToHex(snapped),
     exact: snapped.red === rgb.red && snapped.green === rgb.green && snapped.blue === rgb.blue,

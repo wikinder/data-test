@@ -227,7 +227,7 @@ export function parseDate(input: string): Result<DateData> {
     nthWeekdayOfMonth: `${ordinal(Math.floor((day - 1) / 7) + 1)} ${WEEKDAYS[weekdayIndex]} of ${MONTH_NAMES[month - 1]}`,
     isLastWeekdayOfMonth: day + 7 > monthLength,
     unixTimestampMidnightUtc: epochDays * 86400,
-    excelSerial: excelSerialOf(epochDays, year, month, day),
+    excelSerial: excelSerialOf(epochDays, year, month),
     gpsWeek: Math.floor((epochDays - daysFromCivil(1980, 1, 6)) / 7),
     gpsDayOfWeek: mod(epochDays - daysFromCivil(1980, 1, 6), 7),
     julianCalendarDate: formatCivil(julianCivilFromEpochDays(epochDays)),
@@ -448,7 +448,7 @@ function ordinal(n: number): string {
 }
 
 /** Anonymous Gregorian computus; returns Easter Sunday as epoch days. */
-export function westernEasterEpochDays(year: number): number {
+function westernEasterEpochDays(year: number): number {
   const a = year % 19;
   const b = Math.floor(year / 100);
   const c = year % 100;
@@ -467,7 +467,7 @@ export function westernEasterEpochDays(year: number): number {
 }
 
 /** Julian computus; returns Orthodox Easter as Gregorian epoch days. */
-export function orthodoxEasterEpochDays(year: number): number {
+function orthodoxEasterEpochDays(year: number): number {
   const a = year % 4;
   const b = year % 7;
   const c = year % 19;
@@ -479,7 +479,7 @@ export function orthodoxEasterEpochDays(year: number): number {
 }
 
 /** Epoch days (1970-01-01 = 0) of a date read in the Julian calendar. */
-export function julianEpochDays(year: number, month: number, day: number): number {
+function julianEpochDays(year: number, month: number, day: number): number {
   // Julian day number for a Julian-calendar date, minus JDN of 1970-01-01.
   const a = Math.floor((14 - month) / 12);
   const y = year + 4800 - a;
@@ -489,7 +489,7 @@ export function julianEpochDays(year: number, month: number, day: number): numbe
 }
 
 /** Inverse: Julian-calendar reading of an epoch day. */
-export function julianCivilFromEpochDays(epochDays: number): {
+function julianCivilFromEpochDays(epochDays: number): {
   year: number;
   month: number;
   day: number;
@@ -506,7 +506,7 @@ export function julianCivilFromEpochDays(epochDays: number): {
 }
 
 /** Excel 1900 date system serial; includes the fictitious 1900-02-29. */
-function excelSerialOf(epochDays: number, year: number, month: number, day: number): number | null {
+function excelSerialOf(epochDays: number, year: number, month: number): number | null {
   if (year < 1900) return null;
   const base = daysFromCivil(1899, 12, 31);
   const serial = epochDays - base;

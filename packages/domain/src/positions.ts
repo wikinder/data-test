@@ -1664,8 +1664,7 @@ function chessInsufficientMaterial(board: ChessBoard): boolean {
     const [a, b] = pieces as [{ piece: string; i: number }, { piece: string; i: number }];
     if (a.piece.toLowerCase() !== "b" || b.piece.toLowerCase() !== "b") return false;
     if (a.piece === b.piece) return false;
-    const colorOf = (i: number) => (i % 8) + Math.floor(i / 8);
-    return colorOf(a.i) % 2 === colorOf(b.i) % 2;
+    return ((a.i % 8) + Math.floor(a.i / 8)) % 2 === ((b.i % 8) + Math.floor(b.i / 8)) % 2;
   }
   return false;
 }
@@ -1681,15 +1680,14 @@ function shogiDeclarationPoints(
   handCounts: ReadonlyMap<string, { sente: number; gote: number }>,
   sente: boolean,
 ): number {
-  const pointOf = (type: string): number => (type === "R" || type === "B" ? 5 : 1);
   let points = 0;
   board.forEach((piece, i) => {
     if (piece === null || piece.sente !== sente || piece.type === "K") return;
     const y = Math.floor(i / 9);
-    if (sente ? y <= 2 : y >= 6) points += pointOf(piece.type);
+    if (sente ? y <= 2 : y >= 6) points += piece.type === "R" || piece.type === "B" ? 5 : 1;
   });
   for (const [piece, counts] of handCounts)
-    points += (sente ? counts.sente : counts.gote) * pointOf(piece);
+    points += (sente ? counts.sente : counts.gote) * (piece === "R" || piece === "B" ? 5 : 1);
   return points;
 }
 
