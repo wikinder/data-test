@@ -255,3 +255,28 @@ describe("color deepening 6", () => {
     expect(black.ok && black.value.deltaEWhite).toBeCloseTo(100);
   });
 });
+
+const classesOf = (n: string): readonly string[] => {
+  const r = parseInteger(n);
+  return r.ok ? r.value.classifications : [];
+};
+
+describe("integer classifications deepening", () => {
+  it("new classifications", () => {
+    expect(classesOf("70")).toContain("weird");
+    expect(classesOf("1260")).toContain("vampire");
+    expect(classesOf("625")).toContain("automorphic");
+    expect(classesOf("52")).toContain("Bell");
+    expect(classesOf("51")).toContain("Motzkin");
+    expect(classesOf("31")).toContain("Euclid number");
+    expect(classesOf("17")).toContain("Leyland");
+    expect(classesOf("30")).toContain("sphenic");
+    expect(classesOf("36")).toContain("powerful");
+    expect(classesOf("12")).toContain("practical");
+    expect(classesOf("12")).toContain("refactorable");
+    expect(classesOf("13")).toContain("Wilson prime");
+    expect(classesOf("1093")).toContain("Wieferich prime");
+    expect(classesOf("43")).toContain("Wagstaff prime");
+    expect(classesOf("5")).toContain("Chen prime");
+  });
+});

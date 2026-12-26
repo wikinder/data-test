@@ -560,7 +560,7 @@ function gcd(a: bigint, b: bigint): bigint {
   return x;
 }
 
-function modPow(base: bigint, exponent: bigint, modulus: bigint): bigint {
+function modPowBig(base: bigint, exponent: bigint, modulus: bigint): bigint {
   let result = 1n;
   let factor = base % modulus;
   let power = exponent;
@@ -723,6 +723,11 @@ function classificationsOf(
     const partner = amicablePartnerOf(value, factors);
     if (partner !== null) names.push(`amicable (with ${partner})`);
     if (isSmith(value, factors)) names.push("Smith");
+    if (factors.length === 3 && factors.every((f) => f.exponent === 1)) names.push("sphenic");
+    if (factors.every((f) => f.exponent >= 2)) names.push("powerful");
+    if (isPractical(value, factors)) names.push("practical");
+    if (isWeird(value, factors)) names.push("weird");
+    if (value % countDivisors(factors) === 0n) names.push("refactorable");
   }
   if (primality === "prime" || primality === "probable-prime") {
     if (isPrimeForSearch(value - 2n) || isPrimeForSearch(value + 2n)) names.push("twin prime");
@@ -730,6 +735,10 @@ function classificationsOf(
     if (isPrimeForSearch(value - 6n) || isPrimeForSearch(value + 6n)) names.push("sexy prime");
     if (isPrimeForSearch(2n * value + 1n)) names.push("Sophie Germain prime");
     if (value > 2n && isPrimeForSearch((value - 1n) / 2n)) names.push("safe prime");
+    if (isChenPrime(value)) names.push("Chen prime");
+    if (isWilsonPrime(value)) names.push("Wilson prime");
+    if (isWieferichPrime(value)) names.push("Wieferich prime");
+    if (isWagstaffPrime(value)) names.push("Wagstaff prime");
   }
   if (perfectSquareRoot(absolute) !== null) names.push("perfect square");
   if (integerCubeRoot(absolute) ** 3n === absolute) names.push("perfect cube");
@@ -758,6 +767,12 @@ function classificationsOf(
   if (value > 0n && isHappy(value)) names.push("happy");
   if (isCarmichaelNumber(value, factors)) names.push("Carmichael");
   if (isKaprekar(absolute)) names.push("Kaprekar");
+  if (isBell(absolute)) names.push("Bell");
+  if (isMotzkin(absolute)) names.push("Motzkin");
+  if (isEuclidNumber(value)) names.push("Euclid number");
+  if (isLeyland(absolute)) names.push("Leyland");
+  if (isVampire(absolute)) names.push("vampire");
+  if (isAutomorphic(absolute)) names.push("automorphic");
   if (value > 0n) {
     const popcount = [...value.toString(2)].filter((bit) => bit === "1").length;
     names.push(popcount % 2 === 0 ? "evil" : "odious");
@@ -1184,6 +1199,136 @@ export function factorialNumberSystemOf(absolute: bigint): string {
     rest /= radix;
   }
   // Include the 0! place (always 0), as in 463 = 341010 in factorial base.
-  const ordered = [...digits.reverse(), 0n];
+  const ordered = [...digits.toReversed(), 0n];
   return ordered.some((d) => d > 9n) ? ordered.join(",") : ordered.join("");
+}
+
+function isChenPrime(value: bigint): boolean {
+  const candidate = value + 2n;
+  if (isPrimeForSearch(candidate)) return true;
+  const factors = factorize(candidate);
+  return factors !== null && factors.reduce((acc, f) => acc + f.exponent, 0) === 2;
+}
+
+function isWieferichPrime(value: bigint): boolean {
+  if (value < 3n || value > 10_000_000n) return false;
+  return modPowBig(2n, value - 1n, value * value) === 1n;
+}
+
+function isWilsonPrime(value: bigint): boolean {
+  if (value < 2n || value > 100_000n) return false;
+  const modulus = value * value;
+  let factorial = 1n;
+  for (let i = 2n; i < value; i += 1n) factorial = (factorial * i) % modulus;
+  return (factorial + 1n) % modulus === 0n;
+}
+
+function isWagstaffPrime(value: bigint): boolean {
+  // (2^p + 1) / 3 prime, p an odd prime.
+  const triple = 3n * value - 1n;
+  if (triple <= 0n || (triple & (triple - 1n)) !== 0n) return false;
+  const exponent = BigInt(triple.toString(2).length - 1);
+  return isPrimeForSearch(exponent);
+}
+
+function isPractical(
+  value: bigint,
+  factors: readonly { prime: bigint; exponent: number }[],
+): boolean {
+  if (value === 1n) return true;
+  // Stewart/Sierpinski criterion on prime factorization p1^a1 < p2^a2 < ...
+  let sigma = 1n;
+  for (const { prime, exponent } of factors) {
+    if (prime > sigma + 1n) return false;
+    let term = 1n;
+    let power = 1n;
+    for (let i = 0; i < exponent; i += 1) {
+      power *= prime;
+      term += power;
+    }
+    sigma *= term;
+  }
+  return true;
+}
+
+function isWeird(value: bigint, factors: readonly { prime: bigint; exponent: number }[]): boolean {
+  const sigma = sumDivisors(factors);
+  if (sigma <= 2n * value) return false;
+  if (value > 1_000_000n) return false;
+  const proper = divisors(value).filter((d) => d < value);
+  const reachable = new Uint8Array(Number(value) + 1);
+  reachable[0] = 1;
+  for (const d of proper) {
+    const step = Number(d);
+    for (let sum = Number(value) - step; sum >= 0; sum -= 1)
+      if (reachable[sum] === 1) reachable[sum + step] = 1;
+  }
+  return reachable[Number(value)] === 0;
+}
+
+function isBell(value: bigint): boolean {
+  if (value === 0n) return false;
+  let row: bigint[] = [1n];
+  for (let n = 0; n < 200; n += 1) {
+    if (row[0] === value) return true;
+    if ((row[0] ?? 0n) > value) return false;
+    const next: bigint[] = [row[row.length - 1]!];
+    for (let i = 0; i < row.length; i += 1) next.push(next[i]! + row[i]!);
+    row = next;
+  }
+  return false;
+}
+
+function isMotzkin(value: bigint): boolean {
+  if (value === 0n) return false;
+  let previous = 1n;
+  let current = 1n;
+  for (let n = 1n; current <= value; n += 1n) {
+    if (current === value) return true;
+    const next = ((2n * n + 3n) * current + 3n * n * previous) / (n + 3n);
+    previous = current;
+    current = next;
+  }
+  return false;
+}
+
+function isEuclidNumber(value: bigint): boolean {
+  return value > 2n && isPrimorial(value - 1n);
+}
+
+function isLeyland(value: bigint): boolean {
+  if (value < 17n) return false;
+  for (let x = 2n; x ** 2n < value; x += 1n) {
+    for (let y = 2n; ; y += 1n) {
+      const sum = x ** y + y ** x;
+      if (sum === value) return true;
+      if (sum > value && y >= x) break;
+      if (y > 64n) break;
+    }
+    if (x > 10000n) break;
+  }
+  return false;
+}
+
+function isVampire(value: bigint): boolean {
+  const text = value.toString();
+  if (text.length % 2 !== 0 || text.length < 4) return false;
+  const half = text.length / 2;
+  const sorted = [...text].toSorted().join("");
+  const low = 10n ** BigInt(half - 1);
+  const high = 10n ** BigInt(half);
+  for (let fang = low; fang < high && fang * fang <= value; fang += 1n) {
+    if (value % fang !== 0n) continue;
+    const other = value / fang;
+    if (other < low || other >= high) continue;
+    if (fang % 10n === 0n && other % 10n === 0n) continue;
+    if ([...`${fang}${other}`].toSorted().join("") === sorted) return true;
+  }
+  return false;
+}
+
+function isAutomorphic(value: bigint): boolean {
+  if (value === 0n) return false;
+  const digits = value.toString().length;
+  return (value * value) % 10n ** BigInt(digits) === value;
 }
