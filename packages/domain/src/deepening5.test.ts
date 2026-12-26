@@ -338,7 +338,7 @@ describe("classification performance regression", () => {
 
 describe("shogi canonical kifu forms", () => {
   const canonicalJp = "☗7六歩☖3四歩☗2二角成☖同銀";
-  const canonicalUsi = "7g7f/3c3d/8h2b+/3a2b";
+  const canonicalUsi = "7g7f_3c3d_8h2b+_3a2b";
   it("canonical forms from any input form", () => {
     for (const input of [
       canonicalJp,
@@ -346,7 +346,7 @@ describe("shogi canonical kifu forms", () => {
       "7六歩3四歩2二角成同銀",
       canonicalUsi,
       "7g7f 3c3d 8h2b+ 3a2b",
-      "7g7f_3c3d_8h2b+_3a2b",
+      "7g7f/3c3d/8h2b+/3a2b",
       "7g7f3c3d8h2b+3a2b",
     ]) {
       const r = parseShogi(input);
@@ -365,12 +365,12 @@ describe("shogi canonical kifu forms", () => {
   });
   it("drop moves in concatenated and slash USI", () => {
     // 7g7f 3c3d 8h2b+ 3a2b B*4e ... bishop drop after capture.
-    const slash = parseShogi("7g7f/3c3d/8h2b+/3a2b/B*4e");
+    const slash = parseShogi("7g7f_3c3d_8h2b+_3a2b/B*4e");
     const concat = parseShogi("7g7f3c3d8h2b+3a2bB*4e");
     expect(slash.ok).toBe(true);
     expect(concat.ok).toBe(true);
     if (!slash.ok || !concat.ok) return;
-    expect(slash.value.kifu).toBe("7g7f/3c3d/8h2b+/3a2b/B*4e");
+    expect(slash.value.kifu).toBe("7g7f_3c3d_8h2b+_3a2b_B*4e");
     expect(concat.value.canonical).toBe(slash.value.canonical);
     expect(slash.value.kifuJapanese).toContain("☗4五角打");
   });

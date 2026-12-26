@@ -108,8 +108,8 @@ export interface ShogiData {
   readonly movesApplied: number;
   /**
    * Canonical USI kifu when given as kifu, else null. Moves are joined
-   * with "/" (usable unescaped in a URL query; promotion "+" lengthens a
-   * move, so a separator is needed for readability).
+   * with "_" (promotion "+" lengthens a move, so a separator is needed
+   * for readability; "+" itself percent-encodes in canonical URLs).
    */
   readonly kifu: string | null;
   /**
@@ -650,8 +650,8 @@ const SHOGI_INITIAL_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSG
  */
 export function parseShogi(input: string): Result<ShogiData> {
   const trimmed = input.trim();
-  // USI kifu also uses "/" between moves in canonical form; it is told
-  // apart from SFEN because every slash-separated token is a USI move,
+  // USI kifu may use "/" between moves as input; it is told apart from
+  // SFEN because every slash-separated token is a USI move,
   // while an SFEN has space-separated fields (turn, hands, move number).
   if (isUsiKifuText(trimmed)) return parseShogiKifu(trimmed);
   if (trimmed.includes("/")) return parseSfen(trimmed);
@@ -1509,7 +1509,7 @@ function disambiguate(moves: ShogiMove[], spec: JapaneseMoveSpec, sente: boolean
 function parseShogiKifu(input: string): Result<ShogiData> {
   const tokens = kifuTokens(input);
   if (tokens.length === 0)
-    return err("Expected an SFEN, USI kifu (7g7f/3c3d), or Japanese kifu (☗7六歩☖3四歩).");
+    return err("Expected an SFEN, USI kifu (7g7f_3c3d), or Japanese kifu (☗7六歩☖3四歩).");
   const isJapanese = tokens.some((token) => /[^ -~]/.test(token));
   let { board, hands } = shogiInitialState();
   let sente = true;
@@ -1562,7 +1562,7 @@ function parseShogiKifu(input: string): Result<ShogiData> {
     ...result.value,
     inputKind: isJapanese ? "japanese-kifu" : "usi-kifu",
     movesApplied: played.length,
-    kifu: played.join("/"),
+    kifu: played.join("_"),
     kifuJapanese: playedMoves
       .map(({ move, sente: moveSente, previousTo: prev }) => {
         const marker = moveSente ? "\u2617" : "\u2616";

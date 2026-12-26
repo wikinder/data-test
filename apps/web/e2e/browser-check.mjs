@@ -321,7 +321,7 @@ async function main() {
     check(
       "readable shogi kifu examples",
       await evaluate(
-        `document.body.innerText.includes("☗7六歩☖3四歩☗2二角成☖同銀") && document.body.innerText.includes("7g7f/3c3d/8h2b+/3a2b")`,
+        `document.body.innerText.includes("☗7六歩☖3四歩☗2二角成☖同銀") && document.body.innerText.includes("7g7f_3c3d_8h2b+_3a2b")`,
       ),
     );
     await navigate(`${base}/?shogi=${encodeURIComponent("▲７六歩 △３四歩 ▲２二角成 △同銀")}`);

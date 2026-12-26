@@ -72,9 +72,9 @@ const EXAMPLES: readonly { label: string; category: Category; value: string }[] 
     value: "\u26177\u516D\u6B69\u26163\u56DB\u6B69\u26172\u4E8C\u89D2\u6210\u2616\u540C\u9280",
   },
   {
-    label: "Shogi kifu from the initial position (USI): 7g7f/3c3d/8h2b+/3a2b",
+    label: "Shogi kifu from the initial position (USI): 7g7f_3c3d_8h2b+_3a2b",
     category: "shogi",
-    value: "7g7f/3c3d/8h2b+/3a2b",
+    value: "7g7f_3c3d_8h2b+_3a2b",
   },
   {
     label: "Shogi position: initial position (SFEN)",
