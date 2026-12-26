@@ -109,6 +109,17 @@ function DataPage() {
     searchParams.get(category) ??
     (category === "integer" ? (searchParams.get("number") ?? "") : "");
 
+  // Legacy ?number= URLs are rewritten to the canonical ?integer= in
+  // place, so the address bar never keeps showing "number".
+  useEffect(() => {
+    if (!searchParams.has("number")) return;
+    const url = new URL(window.location.href);
+    const value = url.searchParams.get("number");
+    url.searchParams.delete("number");
+    if (value !== null && !url.searchParams.has("integer")) url.searchParams.set("integer", value);
+    window.history.replaceState(null, "", url);
+  }, [searchParams]);
+
   const firstInput = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -243,13 +254,21 @@ function ResultPanel({ category, input }: { category: Category; input: string })
         worker.addEventListener("message", (event: MessageEvent<Described>) => finish(event.data));
         worker.addEventListener("error", () => {
           worker?.terminate();
-          void import("./integer-rows").then((m) => finish(m.describeInteger(input)));
+          void import("./integer-rows")
+            .then((m) => finish(m.describeInteger(input)))
+            .catch(() =>
+              finish({ ok: false, error: "Failed to load the integer module. Reload the page." }),
+            );
         });
         // Worker.postMessage has no targetOrigin parameter.
         // oxlint-disable-next-line unicorn/require-post-message-target-origin
         worker.postMessage(input);
       } catch {
-        void import("./integer-rows").then((m) => finish(m.describeInteger(input)));
+        void import("./integer-rows")
+          .then((m) => finish(m.describeInteger(input)))
+          .catch(() =>
+            finish({ ok: false, error: "Failed to load the integer module. Reload the page." }),
+          );
       }
       return () => {
         cancelled = true;
@@ -257,17 +276,21 @@ function ResultPanel({ category, input }: { category: Category; input: string })
       };
     }
     void (async () => {
-      const [{ unicodeName }, { unicodeClasses }, { emojiName }] = await Promise.all([
-        import("@wikinder/domain/unicode-names"),
-        import("@wikinder/domain/unicode-classes"),
-        import("@wikinder/domain/emoji-names"),
-      ]);
-      if (category === "kanji") {
-        const { parseKanji } = await import("@wikinder/domain/kanji");
-        const result = parseKanji(input);
-        finish(result.ok ? describeKanji(result.value, unicodeName, unicodeClasses) : result);
-      } else {
-        finish(describe(category, input, unicodeName, unicodeClasses, emojiName));
+      try {
+        const [{ unicodeName }, { unicodeClasses }, { emojiName }] = await Promise.all([
+          import("@wikinder/domain/unicode-names"),
+          import("@wikinder/domain/unicode-classes"),
+          import("@wikinder/domain/emoji-names"),
+        ]);
+        if (category === "kanji") {
+          const { parseKanji } = await import("@wikinder/domain/kanji");
+          const result = parseKanji(input);
+          finish(result.ok ? describeKanji(result.value, unicodeName, unicodeClasses) : result);
+        } else {
+          finish(describe(category, input, unicodeName, unicodeClasses, emojiName));
+        }
+      } catch {
+        finish({ ok: false, error: "Failed to load data modules. Reload the page." });
       }
     })();
     return () => {

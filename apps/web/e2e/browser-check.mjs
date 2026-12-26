@@ -308,6 +308,14 @@ async function main() {
       "document title is factorization",
       await evaluate(`document.title === "42 = 2 × 3 × 7 | Data"`),
     );
+    await navigate(`${base}/?number=42`);
+    check("legacy number param shows factorization", await waitForText("2^1 × 3^1 × 7^1"));
+    check(
+      "legacy number param rewritten to integer",
+      await evaluate(`window.location.search.includes("integer=42") && !window.location.search.includes("number=")`),
+    );
+    await navigate(`${base}/?integer=1111111111111111111`);
+    check("repunit page loads", await waitForText("1111111111111111111"));
     await navigate(`${base}/`);
     check("top page all inputs", await evaluate(`document.querySelectorAll("input").length === 8`));
     check(
