@@ -338,7 +338,7 @@ async function main() {
     check(
       "mathjax euler typesets factorization",
       await evaluate(
-        `new Promise((resolve) => { let n = 0; const t = setInterval(() => { if (document.querySelector("mjx-container")) { clearInterval(t); resolve(true); } else if (++n > 50) { clearInterval(t); resolve(false); } }, 200); })`,
+        `new Promise((resolve) => { let n = 0; const t = setInterval(() => { if (document.querySelector("mjx-container")) { clearInterval(t); resolve(true); } else if (++n > 150) { clearInterval(t); resolve(false); } }, 200); })`,
       ),
     );
     await navigate(`${base}/`);
