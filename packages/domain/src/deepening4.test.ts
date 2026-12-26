@@ -124,7 +124,7 @@ describe("shogi Japanese move notation", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const labels = r.value.legalMoveSuccessors.map((m) => m.japanese);
-    expect(labels).toContain("２二角成");
-    expect(labels).toContain("２六歩");
+    expect(labels).toContain("2二角成");
+    expect(labels).toContain("2六歩");
   });
 });
