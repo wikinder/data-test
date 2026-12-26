@@ -99,6 +99,23 @@ export interface IntegerData {
   readonly factorizationMethod: "precomputed" | "pollard-rho" | "not-computed";
   /** How primality was decided; the precomputed table is the first path. */
   readonly primalityMethod: "precomputed" | "deterministic" | "probable" | "trivial";
+  /** Zeckendorf representation: sum of non-consecutive Fibonacci numbers. */
+  readonly zeckendorf: { readonly summands: readonly bigint[]; readonly fibbinary: string } | null;
+  /** Continued fraction of sqrt(value): [a0; period...]; null for squares / <= 0. */
+  readonly sqrtContinuedFraction: {
+    readonly a0: bigint;
+    readonly period: readonly bigint[];
+  } | null;
+  /** Sum of prime factors with multiplicity (sopfr); null if not factored. */
+  readonly primeFactorSum: bigint | null;
+  /** Number of distinct prime factors, omega(n); null if not factored. */
+  readonly distinctPrimeFactors: number | null;
+  /** Number of prime factors with multiplicity, Omega(n); null if not factored. */
+  readonly totalPrimeFactors: number | null;
+  /** Liouville function (-1)^Omega(n); null if not factored or n = 0. */
+  readonly liouville: number | null;
+  /** Radical: product of distinct prime factors; null if not factored. */
+  readonly radical: bigint | null;
 }
 
 export const INTEGER_TWIN_LIMIT = 10_000_000;
@@ -201,6 +218,19 @@ export function parseInteger(input: string): Result<IntegerData> {
           : value < 1n << 64n
             ? "deterministic"
             : "probable",
+    zeckendorf: value > 0n ? zeckendorfOf(value) : null,
+    sqrtContinuedFraction: sqrtContinuedFractionOf(value),
+    primeFactorSum:
+      factors === null ? null : factors.reduce((acc, f) => acc + f.prime * BigInt(f.exponent), 0n),
+    distinctPrimeFactors: factors === null ? null : factors.length,
+    totalPrimeFactors: factors === null ? null : factors.reduce((acc, f) => acc + f.exponent, 0),
+    liouville:
+      factors === null || value === 0n
+        ? null
+        : factors.reduce((acc, f) => acc + f.exponent, 0) % 2 === 0
+          ? 1
+          : -1,
+    radical: factors === null ? null : factors.reduce((acc, f) => acc * f.prime, 1n),
   });
 }
 
@@ -996,4 +1026,46 @@ function isCarmichaelNumber(
   if (value < 2n || factors === null || factors.length < 3) return false;
   if (factors.some((f) => f.exponent !== 1)) return false;
   return factors.every((f) => (value - 1n) % (f.prime - 1n) === 0n);
+}
+
+/** Zeckendorf representation using Fibonacci numbers F2=1, F3=2, F4=3, ... */
+export function zeckendorfOf(value: bigint): IntegerData["zeckendorf"] {
+  if (value <= 0n) return null;
+  const fibs: bigint[] = [1n, 2n];
+  while ((fibs[fibs.length - 1] as bigint) <= value) {
+    fibs.push((fibs[fibs.length - 1] as bigint) + (fibs[fibs.length - 2] as bigint));
+  }
+  fibs.pop();
+  let rest = value;
+  const summands: bigint[] = [];
+  let fibbinary = "";
+  for (let i = fibs.length - 1; i >= 0; i -= 1) {
+    const f = fibs[i] as bigint;
+    if (f <= rest) {
+      summands.push(f);
+      rest -= f;
+      fibbinary += "1";
+    } else {
+      fibbinary += "0";
+    }
+  }
+  return { summands, fibbinary };
+}
+
+/** Periodic continued fraction of sqrt(value) for non-square value > 0. */
+export function sqrtContinuedFractionOf(value: bigint): IntegerData["sqrtContinuedFraction"] {
+  if (value <= 0n) return null;
+  const a0 = integerSquareRoot(value);
+  if (a0 * a0 === value) return null;
+  const period: bigint[] = [];
+  let m = 0n;
+  let d = 1n;
+  let a = a0;
+  do {
+    m = d * a - m;
+    d = (value - m * m) / d;
+    a = (a0 + m) / d;
+    period.push(a);
+  } while (a !== 2n * a0);
+  return { a0, period };
 }

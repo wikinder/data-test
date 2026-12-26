@@ -98,6 +98,24 @@ export function describeInteger(input: string): Described {
     "Nearest square",
     `${d.nearestSquare.root}^2 = ${d.nearestSquare.square} (difference ${d.nearestSquare.difference})`,
   ]);
+  if (d.zeckendorf !== null) {
+    rows.push(["Zeckendorf representation", d.zeckendorf.summands.join(" + ")]);
+    rows.push(["Fibbinary", d.zeckendorf.fibbinary]);
+  }
+  if (d.sqrtContinuedFraction !== null) {
+    const cf = d.sqrtContinuedFraction;
+    rows.push([
+      "Continued fraction of sqrt(n)",
+      `[${cf.a0}; ${cf.period.join(", ")}...] (period ${cf.period.length})`,
+    ]);
+  }
+  if (d.primeFactorSum !== null) rows.push(["Sum of prime factors", d.primeFactorSum.toString()]);
+  if (d.distinctPrimeFactors !== null)
+    rows.push(["Distinct prime factors ω(n)", String(d.distinctPrimeFactors)]);
+  if (d.totalPrimeFactors !== null)
+    rows.push(["Prime factors with multiplicity Ω(n)", String(d.totalPrimeFactors)]);
+  if (d.liouville !== null) rows.push(["Liouville λ(n)", String(d.liouville)]);
+  if (d.radical !== null) rows.push(["Radical rad(n)", d.radical.toString()]);
   rows.push([
     "Divisors",
     d.divisors === null
