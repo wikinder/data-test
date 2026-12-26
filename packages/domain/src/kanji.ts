@@ -25,6 +25,10 @@ export interface KanjiData extends UnicodeData {
   readonly semanticVariants: readonly string[];
   /** Unihan kZVariant (same abstract character, different glyph). */
   readonly zVariants: readonly string[];
+  /** CJK block classification, e.g. "Unified", "Extension A", "Extension G". */
+  readonly cjkBlock: string;
+  /** Whether the character is in the Unihan-derived data table. */
+  readonly inUnihanTable: boolean;
 }
 
 interface KanjiEntry {
@@ -123,6 +127,8 @@ export function parseKanji(input: string): Result<KanjiData> {
     simplifiedVariants: loadVariantTable().get(result.value.codePoint)?.[1] ?? [],
     semanticVariants: loadVariantTable().get(result.value.codePoint)?.[2] ?? [],
     zVariants: loadVariantTable().get(result.value.codePoint)?.[3] ?? [],
+    cjkBlock: cjkBlockOf(result.value.codePoint),
+    inUnihanTable: entry !== undefined,
   });
 }
 
@@ -133,4 +139,19 @@ function gradeLabelOf(gradeLevel: number | null): string | null {
   if (gradeLevel === 8) return "中学校";
   if (gradeLevel === 9 || gradeLevel === 10) return "人名用漢字";
   return null;
+}
+
+export function cjkBlockOf(codePoint: number): string {
+  if (codePoint >= 0x4e00 && codePoint <= 0x9fff) return "Unified";
+  if (codePoint >= 0x3400 && codePoint <= 0x4dbf) return "Extension A";
+  if (codePoint >= 0x20000 && codePoint <= 0x2a6df) return "Extension B";
+  if (codePoint >= 0x2a700 && codePoint <= 0x2b73f) return "Extension C";
+  if (codePoint >= 0x2b740 && codePoint <= 0x2b81f) return "Extension D";
+  if (codePoint >= 0x2b820 && codePoint <= 0x2ceaf) return "Extension E";
+  if (codePoint >= 0x2ceb0 && codePoint <= 0x2ebef) return "Extension F";
+  if (codePoint >= 0x30000 && codePoint <= 0x3134f) return "Extension G";
+  if (codePoint >= 0x31350 && codePoint <= 0x323af) return "Extension H";
+  if (codePoint >= 0x2ebf0 && codePoint <= 0x2ee5f) return "Extension I";
+  if (codePoint >= 0xf900 && codePoint <= 0xfaff) return "Compatibility";
+  return "Other";
 }

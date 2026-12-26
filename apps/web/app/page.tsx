@@ -500,8 +500,11 @@ const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]
         "Canonical combining class",
         "Kanji",
         "Emoji",
+        "Assigned",
         "Uppercase",
         "Lowercase",
+        "Previous code point",
+        "Next code point",
       ],
     ],
     [
@@ -514,6 +517,12 @@ const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]
         "Percent-encoded",
         "JavaScript escape",
         "CSS escape",
+        "Decimal entity",
+        "Python escape",
+        "Rust escape",
+        "Go escape",
+        "Code point (binary)",
+        "Code point (octal)",
       ],
     ],
     ["Normalization", ["NFC", "NFD", "NFKC", "NFKD"]],
@@ -524,6 +533,8 @@ const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]
     [
       "Classification",
       [
+        "CJK block",
+        "In Unihan table",
         "Radical",
         "Total strokes",
         "Joyo kanji",
@@ -556,6 +567,12 @@ const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]
         "Percent-encoded",
         "JavaScript escape",
         "CSS escape",
+        "Decimal entity",
+        "Python escape",
+        "Rust escape",
+        "Go escape",
+        "Code point (binary)",
+        "Code point (octal)",
       ],
     ],
     ["Normalization", ["NFC", "NFD", "NFKC", "NFKD"]],
@@ -574,8 +591,13 @@ const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]
         "Skin tone modifier",
         "Variation selector",
         "Flag",
+        "Flag country code",
         "Keycap",
+        "Keycap base",
         "Tag flag",
+        "Tag subdivision",
+        "ZWJ components",
+        "Default emoji presentation",
       ],
     ],
     ["Variations", ["Skin tone variations"]],
@@ -859,8 +881,15 @@ function describe(
           ["Skin tone modifier", String(d.hasSkinToneModifier)],
           ["Variation selector", String(d.hasVariationSelector)],
           ["Flag", String(d.isFlag)],
+          ...(d.flagCountryCode !== null ? [["Flag country code", d.flagCountryCode] as Row] : []),
           ["Keycap", String(d.isKeycap)],
+          ...(d.keycapBase !== null ? [["Keycap base", d.keycapBase] as Row] : []),
           ["Tag flag", String(d.isTagFlag)],
+          ...(d.tagSubdivision !== null ? [["Tag subdivision", d.tagSubdivision] as Row] : []),
+          ...(d.zwjComponents.length > 0
+            ? [["ZWJ components", d.zwjComponents.join(" + ")] as Row]
+            : []),
+          ["Default emoji presentation", String(d.defaultEmojiPresentation)],
           ...(d.skinToneVariations.length > 0
             ? [["Skin tone variations", d.skinToneVariations.join(" ")] as Row]
             : []),
@@ -981,6 +1010,15 @@ function unicodeRows(d: UnicodeData, nameOf: NameOf, classesOf: ClassesOf): Row[
     ["NFD", d.normalization.nfd.join(" ")],
     ["NFKC", d.normalization.nfkc.join(" ")],
     ["NFKD", d.normalization.nfkd.join(" ")],
+    ["Decimal entity", d.decimalEntity],
+    ["Python escape", d.pythonEscape],
+    ["Rust escape", d.rustEscape],
+    ["Go escape", d.goEscape],
+    ["Code point (binary)", d.codePointBinary],
+    ["Code point (octal)", d.codePointOctal],
+    ["Assigned", String(d.isAssigned)],
+    ["Previous code point", d.previousCodePoint ?? "none"],
+    ["Next code point", d.nextCodePoint ?? "none"],
   ];
   const classes = classesOf(d.codePoint);
   if (classes !== null) {
@@ -999,6 +1037,8 @@ function unicodeRows(d: UnicodeData, nameOf: NameOf, classesOf: ClassesOf): Row[
 
 function describeKanji(d: KanjiData, nameOf: NameOf, classesOf: ClassesOf): Described {
   const rows = unicodeRows(d, nameOf, classesOf);
+  rows.push(["CJK block", d.cjkBlock]);
+  rows.push(["In Unihan table", String(d.inUnihanTable)]);
   if (d.onReadings.length > 0) rows.push(["On readings", d.onReadings.join(", ")]);
   if (d.kunReadings.length > 0) rows.push(["Kun readings", d.kunReadings.join(", ")]);
   if (d.japaneseReadings !== null) rows.push(["Japanese readings", d.japaneseReadings]);

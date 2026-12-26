@@ -76,3 +76,37 @@ describe("color deepening 5", () => {
     expect(c.ok && c.value.websafe).toEqual({ hex: "#003366", exact: false });
   });
 });
+
+import { parseEmoji, parseUnicode } from "./characters";
+import { cjkBlockOf } from "./kanji";
+
+describe("characters deepening 5", () => {
+  it("unicode escapes and neighbors", () => {
+    const r = parseUnicode("U+3042");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.decimalEntity).toBe("&#12354;");
+    expect(r.value.pythonEscape).toBe("\\u3042");
+    expect(r.value.rustEscape).toBe("\\u{3042}");
+    expect(r.value.isAssigned).toBe(true);
+    expect(r.value.previousCodePoint).toContain("U+3041");
+    expect(r.value.nextCodePoint).toContain("U+3043");
+    const astral = parseUnicode("3106C");
+    expect(astral.ok && astral.value.pythonEscape).toBe("\\U0003106C");
+  });
+  it("emoji decoding", () => {
+    const flag = parseEmoji("\u{1F1EF}\u{1F1F5}");
+    expect(flag.ok && flag.value.flagCountryCode).toBe("JP");
+    const keycap = parseEmoji("1\uFE0F\u20E3");
+    expect(keycap.ok && keycap.value.keycapBase).toBe("1");
+    const england = parseEmoji("\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}");
+    expect(england.ok && england.value.tagSubdivision).toBe("gbeng");
+    const family = parseEmoji("\u{1F468}\u200D\u{1F469}\u200D\u{1F467}");
+    expect(family.ok && family.value.zwjComponents.length).toBe(3);
+  });
+  it("cjk blocks", () => {
+    expect(cjkBlockOf(0x6f22)).toBe("Unified");
+    expect(cjkBlockOf(0x3106c)).toBe("Extension G");
+    expect(cjkBlockOf(0x3400)).toBe("Extension A");
+  });
+});

@@ -27,6 +27,20 @@ export interface UnicodeData {
   };
   readonly uppercase: string;
   readonly lowercase: string;
+  /** Decimal HTML entity, e.g. "&#x3042;" is htmlEntity; this is "&#12354;". */
+  readonly decimalEntity: string;
+  /** Escapes for Python, Rust, and Go string literals. */
+  readonly pythonEscape: string;
+  readonly rustEscape: string;
+  readonly goEscape: string;
+  /** Code point in binary and octal. */
+  readonly codePointBinary: string;
+  readonly codePointOctal: string;
+  /** Whether the code point is assigned (general category is not Cn). */
+  readonly isAssigned: boolean;
+  /** Neighboring code points as "U+XXXX char", null at the ends / surrogates. */
+  readonly previousCodePoint: string | null;
+  readonly nextCodePoint: string | null;
 }
 
 export interface EmojiData {
@@ -47,6 +61,16 @@ export interface EmojiData {
    * modifier base), when the emoji has a modifier base. Empty otherwise.
    */
   readonly skinToneVariations: readonly string[];
+  /** ISO 3166-1 alpha-2 code decoded from regional indicators, for flags. */
+  readonly flagCountryCode: string | null;
+  /** Subdivision code decoded from tag characters, for tag flags. */
+  readonly tagSubdivision: string | null;
+  /** Base character of a keycap sequence, e.g. "1" or "#". */
+  readonly keycapBase: string | null;
+  /** ZWJ-separated component emoji, when the sequence contains U+200D. */
+  readonly zwjComponents: readonly string[];
+  /** Whether the first code point defaults to emoji presentation. */
+  readonly defaultEmojiPresentation: boolean;
 }
 
 const BLOCKS: readonly (readonly [number, number, string])[] = [
@@ -252,7 +276,28 @@ export function parseUnicode(input: string): Result<UnicodeData> {
     },
     uppercase: character.toUpperCase(),
     lowercase: character.toLowerCase(),
+    decimalEntity: `&#${codePoint};`,
+    pythonEscape:
+      codePoint <= 0xffff
+        ? `\\u${codePoint.toString(16).toUpperCase().padStart(4, "0")}`
+        : `\\U${codePoint.toString(16).toUpperCase().padStart(8, "0")}`,
+    rustEscape: `\\u{${codePoint.toString(16).toUpperCase()}}`,
+    goEscape:
+      codePoint <= 0xffff
+        ? `\\u${codePoint.toString(16).toUpperCase().padStart(4, "0")}`
+        : `\\U${codePoint.toString(16).toUpperCase().padStart(8, "0")}`,
+    codePointBinary: codePoint.toString(2),
+    codePointOctal: codePoint.toString(8),
+    isAssigned: (categoryEntry?.[0] ?? "Cn") !== "Cn",
+    previousCodePoint: neighborLabel(codePoint - 1),
+    nextCodePoint: neighborLabel(codePoint + 1),
   });
+}
+
+function neighborLabel(codePoint: number): string | null {
+  if (codePoint < 0 || codePoint > 0x10ffff) return null;
+  if (codePoint >= 0xd800 && codePoint <= 0xdfff) return null;
+  return `${formatCodePoint(codePoint)} ${String.fromCodePoint(codePoint)}`;
 }
 
 function codePointList(text: string): string[] {
@@ -303,6 +348,21 @@ export function parseEmoji(input: string): Result<EmojiData> {
     utf8Bytes: new TextEncoder().encode(input).length,
     utf16Units: input.length,
     skinToneVariations: skinToneVariationsOf(codePoints),
+    flagCountryCode:
+      codePoints.length === 2 && codePoints.every((cp) => cp >= 0x1f1e6 && cp <= 0x1f1ff)
+        ? codePoints.map((cp) => String.fromCodePoint(cp - 0x1f1e6 + 0x41)).join("")
+        : null,
+    tagSubdivision: codePoints.some((cp) => cp >= 0xe0020 && cp <= 0xe007e)
+      ? codePoints
+          .filter((cp) => cp >= 0xe0020 && cp <= 0xe007e)
+          .map((cp) => String.fromCodePoint(cp - 0xe0000))
+          .join("")
+      : null,
+    keycapBase: codePoints.includes(0x20e3) ? String.fromCodePoint(codePoints[0]!) : null,
+    zwjComponents: codePoints.includes(0x200d) ? input.split("\u200d") : [],
+    defaultEmojiPresentation: /^\p{Emoji_Presentation}$/u.test(
+      String.fromCodePoint(codePoints[0]!),
+    ),
   });
 }
 
