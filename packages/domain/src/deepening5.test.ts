@@ -459,6 +459,7 @@ describe("factorial and triangular values", () => {
     const r = parseInteger("10");
     expect(r.ok && r.value.factorialValue).toBe(3628800n);
     expect(r.ok && r.value.triangularValue).toBe(55n);
+    expect(r.ok && r.value.sumOfSquaresValue).toBe(385n);
     const big = parseInteger("101");
     expect(big.ok && big.value.factorialValue).toBeNull();
     const neg = parseInteger("-3");

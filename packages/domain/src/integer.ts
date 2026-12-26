@@ -132,6 +132,8 @@ export interface IntegerData {
   readonly factorialValue: bigint | null;
   /** Triangular number T_n = n(n+1)/2 for n >= 0; null for n < 0. */
   readonly triangularValue: bigint | null;
+  /** Sum of squares 1^2+...+n^2 for n >= 0; null for n < 0. */
+  readonly sumOfSquaresValue: bigint | null;
 }
 
 export const INTEGER_TWIN_LIMIT = 10_000_000;
@@ -257,6 +259,7 @@ export function parseInteger(input: string): Result<IntegerData> {
     factorialNumberSystem: factorialNumberSystemOf(absolute),
     factorialValue: factorialValueOf(value),
     triangularValue: value < 0n ? null : (value * (value + 1n)) / 2n,
+    sumOfSquaresValue: value < 0n ? null : (value * (value + 1n) * (2n * value + 1n)) / 6n,
   });
 }
 

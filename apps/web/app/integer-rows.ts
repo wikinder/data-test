@@ -126,6 +126,8 @@ export function describeInteger(input: string): Described {
   if (d.factorialValue !== null) rows.push(["Factorial n!", String(d.factorialValue)]);
   if (d.triangularValue !== null)
     rows.push(["Triangular number T_n", String(d.triangularValue)]);
+  if (d.sumOfSquaresValue !== null)
+    rows.push(["Sum of squares 1^2+...+n^2", String(d.sumOfSquaresValue)]);
   rows.push([
     "Divisors",
     d.divisors === null
