@@ -195,3 +195,19 @@ describe("move kinds", () => {
     expect(withHand.ok && withHand.value.moveKinds.drops).toBeGreaterThan(0);
   });
 });
+
+describe("characters deepening 6", () => {
+  it("expanded properties", () => {
+    const r = parseUnicode("U+6F22");
+    expect(r.ok && r.value.properties).toContain("Ideographic");
+    expect(r.ok && r.value.properties).toContain("Unified_Ideograph");
+    const paren = parseUnicode("U+0028");
+    expect(paren.ok && paren.value.properties).toContain("Bidi_Mirrored");
+  });
+  it("emoji presentation forms", () => {
+    const heart = parseEmoji("\u2764\uFE0F");
+    expect(heart.ok && heart.value.withoutVariationSelectors).toBe("\u2764");
+    expect(heart.ok && heart.value.textPresentationForm).toBe("\u2764\uFE0E");
+    expect(heart.ok && heart.value.emojiPresentationForm).toBe("\u2764\uFE0F");
+  });
+});

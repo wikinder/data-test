@@ -71,6 +71,11 @@ export interface EmojiData {
   readonly zwjComponents: readonly string[];
   /** Whether the first code point defaults to emoji presentation. */
   readonly defaultEmojiPresentation: boolean;
+  /** The sequence with VS15 (text) and VS16 (emoji) presentation forced. */
+  readonly textPresentationForm: string;
+  readonly emojiPresentationForm: string;
+  /** The sequence with variation selectors removed. */
+  readonly withoutVariationSelectors: string;
 }
 
 const BLOCKS: readonly (readonly [number, number, string])[] = [
@@ -193,9 +198,35 @@ const PROPERTIES = [
   "Regional_Indicator",
   "ID_Start",
   "ID_Continue",
+  "XID_Start",
+  "XID_Continue",
   "Math",
   "Join_Control",
   "Grapheme_Extend",
+  "Grapheme_Base",
+  "Bidi_Mirrored",
+  "Cased",
+  "Case_Ignorable",
+  "Changes_When_Lowercased",
+  "Changes_When_Uppercased",
+  "Dash",
+  "Diacritic",
+  "Extender",
+  "Ideographic",
+  "IDS_Binary_Operator",
+  "IDS_Trinary_Operator",
+  "Quotation_Mark",
+  "Radical",
+  "Soft_Dotted",
+  "Terminal_Punctuation",
+  "Sentence_Terminal",
+  "Unified_Ideograph",
+  "Variation_Selector",
+  "Pattern_Syntax",
+  "Noncharacter_Code_Point",
+  "Default_Ignorable_Code_Point",
+  "Deprecated",
+  "Logical_Order_Exception",
 ] as const;
 
 export function isKanjiCodePoint(codePoint: number): boolean {
@@ -363,6 +394,9 @@ export function parseEmoji(input: string): Result<EmojiData> {
     defaultEmojiPresentation: /^\p{Emoji_Presentation}$/u.test(
       String.fromCodePoint(codePoints[0]!),
     ),
+    textPresentationForm: `${stripVariationSelectors(input)}\uFE0E`,
+    emojiPresentationForm: `${stripVariationSelectors(input)}\uFE0F`,
+    withoutVariationSelectors: stripVariationSelectors(input),
   });
 }
 
@@ -387,4 +421,13 @@ function skinToneVariationsOf(codePoints: readonly number[]): string[] {
       ...withoutModifier.slice(insertAt),
     ),
   );
+}
+
+function stripVariationSelectors(input: string): string {
+  return [...input]
+    .filter((c) => {
+      const cp = c.codePointAt(0)!;
+      return !(cp >= 0xfe00 && cp <= 0xfe0f) && !(cp >= 0xe0100 && cp <= 0xe01ef);
+    })
+    .join("");
 }

@@ -890,6 +890,9 @@ function describe(
             ? [["ZWJ components", d.zwjComponents.join(" + ")] as Row]
             : []),
           ["Default emoji presentation", String(d.defaultEmojiPresentation)],
+          ["Text presentation form (VS15)", d.textPresentationForm],
+          ["Emoji presentation form (VS16)", d.emojiPresentationForm],
+          ["Without variation selectors", d.withoutVariationSelectors],
           ...(d.skinToneVariations.length > 0
             ? [["Skin tone variations", d.skinToneVariations.join(" ")] as Row]
             : []),
@@ -1073,6 +1076,11 @@ function describeKanji(d: KanjiData, nameOf: NameOf, classesOf: ClassesOf): Desc
   const rows = unicodeRows(d, nameOf, classesOf);
   rows.push(["CJK block", d.cjkBlock]);
   rows.push(["In Unihan table", String(d.inUnihanTable)]);
+  rows.push(["Reading count", `on ${d.onReadings.length}, kun ${d.kunReadings.length}`]);
+  rows.push([
+    "Variant count",
+    `traditional ${d.traditionalVariants.length}, simplified ${d.simplifiedVariants.length}, semantic ${d.semanticVariants.length}, z ${d.zVariants.length}`,
+  ]);
   if (d.onReadings.length > 0) rows.push(["On readings", d.onReadings.join(", ")]);
   if (d.kunReadings.length > 0) rows.push(["Kun readings", d.kunReadings.join(", ")]);
   if (d.japaneseReadings !== null) rows.push(["Japanese readings", d.japaneseReadings]);
