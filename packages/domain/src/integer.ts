@@ -767,8 +767,8 @@ function classificationsOf(
     const largestPrimeFactor = factors[factors.length - 1]?.prime ?? 0n;
     if (largestPrimeFactor <= 5n) names.push("regular (5-smooth)");
     else if (largestPrimeFactor <= 7n) names.push("humble (7-smooth)");
-    else if (sigma > 2n * value) names.push("abundant");
-    else names.push("deficient");
+    if (sigma > 2n * value) names.push("abundant");
+    else if (sigma < 2n * value) names.push("deficient");
     if (amicablePartner !== null) names.push(`amicable (with ${amicablePartner})`);
     if (isSmith(value, factors)) names.push("Smith");
     if (factors.length === 3 && factors.every((f) => f.exponent === 1)) names.push("sphenic");
