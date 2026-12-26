@@ -60,6 +60,18 @@ export interface ColorData {
     readonly tritanopia: string;
     readonly achromatopsia: string;
   };
+  /** YIQ (NTSC) components. */
+  readonly yiq: { readonly y: number; readonly i: number; readonly q: number };
+  /** YCbCr (JPEG, full range) components. */
+  readonly ycbcr: { readonly y: number; readonly cb: number; readonly cr: number };
+  /** Mixes with white / black / 50% gray at 25%, 50%, 75%, as hex colors. */
+  readonly tints: readonly [string, string, string];
+  readonly shades: readonly [string, string, string];
+  readonly tones: readonly [string, string, string];
+  /** Nearest web-safe color (channels multiples of 51) and whether exact. */
+  readonly websafe: { readonly hex: string; readonly exact: boolean };
+  /** RGB channels as percentages 0-100. */
+  readonly rgbPercent: readonly [number, number, number];
 }
 
 export type ColorVisionKind = "protanopia" | "deuteranopia" | "tritanopia";
@@ -157,6 +169,13 @@ export function parseColor(input: string): Result<ColorData> {
       tritanopia: simulateColorVision(rgb, "tritanopia"),
       achromatopsia: grayscaleHex(luminance),
     },
+    yiq: rgbToYiq(rgb),
+    ycbcr: rgbToYcbcr(rgb),
+    tints: mixScale(rgb, { red: 255, green: 255, blue: 255 }),
+    shades: mixScale(rgb, { red: 0, green: 0, blue: 0 }),
+    tones: mixScale(rgb, { red: 128, green: 128, blue: 128 }),
+    websafe: nearestWebsafe(rgb),
+    rgbPercent: [rgb.red / 2.55, rgb.green / 2.55, rgb.blue / 2.55],
   });
 }
 
@@ -377,4 +396,39 @@ export function nearestNamedColor(rgb: Rgb): ColorData["nearestNamedColor"] {
     if (deltaE < best.deltaE) best = { name, hex, deltaE };
   }
   return best;
+}
+
+export function rgbToYiq(rgb: Rgb): ColorData["yiq"] {
+  return {
+    y: 0.299 * rgb.red + 0.587 * rgb.green + 0.114 * rgb.blue,
+    i: 0.596 * rgb.red - 0.274 * rgb.green - 0.322 * rgb.blue,
+    q: 0.211 * rgb.red - 0.523 * rgb.green + 0.312 * rgb.blue,
+  };
+}
+
+export function rgbToYcbcr(rgb: Rgb): ColorData["ycbcr"] {
+  return {
+    y: 0.299 * rgb.red + 0.587 * rgb.green + 0.114 * rgb.blue,
+    cb: 128 - 0.168736 * rgb.red - 0.331264 * rgb.green + 0.5 * rgb.blue,
+    cr: 128 + 0.5 * rgb.red - 0.418688 * rgb.green - 0.081312 * rgb.blue,
+  };
+}
+
+function mixScale(rgb: Rgb, target: Rgb): readonly [string, string, string] {
+  const mix = (t: number): string =>
+    rgbToHex({
+      red: Math.round(rgb.red + (target.red - rgb.red) * t),
+      green: Math.round(rgb.green + (target.green - rgb.green) * t),
+      blue: Math.round(rgb.blue + (target.blue - rgb.blue) * t),
+    });
+  return [mix(0.25), mix(0.5), mix(0.75)];
+}
+
+export function nearestWebsafe(rgb: Rgb): ColorData["websafe"] {
+  const snap = (channel: number): number => Math.round(channel / 51) * 51;
+  const snapped = { red: snap(rgb.red), green: snap(rgb.green), blue: snap(rgb.blue) };
+  return {
+    hex: rgbToHex(snapped),
+    exact: snapped.red === rgb.red && snapped.green === rgb.green && snapped.blue === rgb.blue,
+  };
 }

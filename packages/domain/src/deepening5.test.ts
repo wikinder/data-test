@@ -57,3 +57,22 @@ describe("date deepening 5", () => {
     expect(mar.ok && mar.value.excelSerial).toBe(61);
   });
 });
+
+import { parseColor } from "./color";
+
+describe("color deepening 5", () => {
+  it("yiq / ycbcr / scales / websafe", () => {
+    const r = parseColor("#ff0000");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.yiq.y).toBeCloseTo(76.245);
+    expect(r.value.ycbcr.cb).toBeCloseTo(84.97232);
+    expect(r.value.ycbcr.cr).toBeCloseTo(255.5);
+    expect(r.value.tints[1]).toBe("#ff8080");
+    expect(r.value.shades[1]).toBe("#800000");
+    expect(r.value.websafe).toEqual({ hex: "#ff0000", exact: true });
+    expect(r.value.rgbPercent[0]).toBe(100);
+    const c = parseColor("#123456");
+    expect(c.ok && c.value.websafe).toEqual({ hex: "#003366", exact: false });
+  });
+});

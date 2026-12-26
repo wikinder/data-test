@@ -439,7 +439,25 @@ const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]
   color: [
     [
       "Color spaces",
-      ["RGB", "HSL", "HSV", "XYZ (D65)", "Lab (D65)", "LCh (D65)", "CMYK", "HWB", "Oklab", "Oklch"],
+      [
+        "RGB",
+        "RGB percent",
+        "HSL",
+        "HSV",
+        "XYZ (D65)",
+        "Lab (D65)",
+        "LCh (D65)",
+        "CMYK",
+        "HWB",
+        "Oklab",
+        "Oklch",
+        "YIQ",
+        "YCbCr",
+      ],
+    ],
+    [
+      "Tints, shades, tones",
+      ["Tints (25/50/75% white)", "Shades (25/50/75% black)", "Tones (25/50/75% gray)"],
     ],
     [
       "Harmonies",
@@ -467,7 +485,7 @@ const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]
         "Achromatopsia simulation",
       ],
     ],
-    ["Nearest colors", ["Nearest named color", "Nearest ANSI 256"]],
+    ["Nearest colors", ["Nearest named color", "Nearest ANSI 256", "Nearest web-safe"]],
   ],
   unicode: [
     ["Character", ["Character", "Name", "Code point", "Plane", "Block", "Block range"]],
@@ -793,6 +811,13 @@ function describe(
           ["Deuteranopia simulation", d.colorVision.deuteranopia],
           ["Tritanopia simulation", d.colorVision.tritanopia],
           ["Achromatopsia simulation", d.colorVision.achromatopsia],
+          ["RGB percent", d.rgbPercent.map((v) => `${format(v)}%`).join(", ")],
+          ["YIQ", `${format(d.yiq.y)}, ${format(d.yiq.i)}, ${format(d.yiq.q)}`],
+          ["YCbCr", `${format(d.ycbcr.y)}, ${format(d.ycbcr.cb)}, ${format(d.ycbcr.cr)}`],
+          ["Tints (25/50/75% white)", d.tints.join(", ")],
+          ["Shades (25/50/75% black)", d.shades.join(", ")],
+          ["Tones (25/50/75% gray)", d.tones.join(", ")],
+          ["Nearest web-safe", `${d.websafe.hex}${d.websafe.exact ? " (exact)" : ""}`],
         ],
       };
     }
