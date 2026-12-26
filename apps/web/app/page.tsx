@@ -356,9 +356,13 @@ function ResultPanel({ category, input }: { category: Category; input: string })
           <section className="pod" aria-label="Related">
             <h3>Related</h3>
             <ul className="move-links">
-              {related.map(({ label, value }) => (
+              {related.map(({ label, value, category: linkCategory }) => (
                 <li key={label}>
-                  <a href={`${BASE_PATH}/?${category}=${encodeURIComponent(value)}`}>{label}</a>
+                  <a
+                    href={`${BASE_PATH}/?${linkCategory ?? category}=${encodeURIComponent(value)}`}
+                  >
+                    {label}
+                  </a>
                 </li>
               ))}
             </ul>
@@ -390,7 +394,7 @@ function ResultPanel({ category, input }: { category: Category; input: string })
 function relatedLinks(
   category: Category,
   canonical: string,
-): readonly { label: string; value: string }[] {
+): readonly { label: string; value: string; category?: Category }[] {
   try {
     switch (category) {
       case "integer": {
@@ -469,6 +473,13 @@ function relatedLinks(
           { label: `inverse ${inv}`, value: inv },
           { label: `grayscale ${grayHex}`, value: grayHex },
         ];
+      }
+      case "kanji":
+      case "emoji": {
+        const cp = canonical.codePointAt(0);
+        if (cp === undefined) return [];
+        const hex = cp.toString(16).toUpperCase();
+        return [{ label: `Unicode U+${hex}`, value: hex, category: "unicode" }];
       }
       default:
         return [];
