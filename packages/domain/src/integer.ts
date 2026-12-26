@@ -778,6 +778,7 @@ function classificationsOf(
     if (factors.every((f) => f.exponent >= 2)) names.push("powerful");
     if (isPractical(value, factors)) names.push("practical");
     if (isWeird(value, factors)) names.push("weird");
+    if (isSemiperfect(value, sigma)) names.push("semiperfect");
     if (value % countDivisors(factors) === 0n) names.push("refactorable");
   }
   if (primality === "prime" || primality === "probable-prime") {
@@ -1466,4 +1467,18 @@ function primorialValueOf(value: bigint): bigint | null {
     result *= prime;
   }
   return result;
+}
+
+/** Abundant and a subset of proper divisors sums to n (n <= 10^6). */
+function isSemiperfect(value: bigint, sigma: bigint): boolean {
+  if (sigma <= 2n * value || value > 1_000_000n) return false;
+  const proper = divisors(value).filter((d) => d < value);
+  const reachable = new Uint8Array(Number(value) + 1);
+  reachable[0] = 1;
+  for (const d of proper) {
+    const step = Number(d);
+    for (let sum = Number(value) - step; sum >= 0; sum -= 1)
+      if (reachable[sum] === 1) reachable[sum + step] = 1;
+  }
+  return reachable[Number(value)] === 1;
 }

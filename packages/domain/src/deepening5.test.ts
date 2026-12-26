@@ -493,3 +493,12 @@ describe("smooth classifications", () => {
     expect(classificationsOfInput("11")).not.toContain("humble (7-smooth)");
   });
 });
+
+describe("semiperfect", () => {
+  it("12 and 20 semiperfect, 70 weird not semiperfect", () => {
+    expect(classificationsOfInput("12")).toContain("semiperfect");
+    expect(classificationsOfInput("20")).toContain("semiperfect");
+    expect(classificationsOfInput("70")).toContain("weird");
+    expect(classificationsOfInput("70")).not.toContain("semiperfect");
+  });
+});
