@@ -487,6 +487,20 @@ function relatedLinks(
           { label: `grayscale ${grayHex}`, value: grayHex },
         ];
       }
+      case "chess":
+        return [
+          {
+            label: "initial position",
+            value: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+          },
+        ];
+      case "shogi":
+        return [
+          {
+            label: "initial position",
+            value: "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
+          },
+        ];
       case "kanji":
       case "emoji": {
         const cp = canonical.codePointAt(0);
