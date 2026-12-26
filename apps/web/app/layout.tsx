@@ -20,7 +20,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
               "window.MathJax={tex:{inlineMath:[['\\\\(','\\\\)']]},output:{fontExtensions:['mathjax-euler']},startup:{typeset:false}};",
           }}
         />
-        <script async src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" />
+        <script async src="https://cdn.jsdelivr.net/npm/mathjax@4.1/tex-chtml.js" />
         <ServiceWorkerRegistration />
         {children}
       </body>
