@@ -35,6 +35,8 @@ export function describeInteger(input: string): Described {
     ["Parity", d.parity],
     ["Decimal digits", String(d.decimalDigits)],
     ["Digit sum", String(d.digitSum)],
+    ["Digit product", String(d.digitProduct)],
+    ["Alternating digit sum", String(d.alternatingDigitSum)],
     ["Digital root", String(d.digitalRoot)],
     ["Binary", d.binary],
     ["Octal", d.octal],

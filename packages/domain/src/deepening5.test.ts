@@ -375,3 +375,21 @@ describe("shogi canonical kifu forms", () => {
     expect(slash.value.kifuJapanese).toContain("☗4五角打");
   });
 });
+
+describe("digit and calendar extras", () => {
+  it("digit product and alternating digit sum", () => {
+    const r = parseInteger("12345");
+    expect(r.ok && r.value.digitProduct).toBe(120n);
+    expect(r.ok && r.value.alternatingDigitSum).toBe(3);
+    const m = parseInteger("121");
+    expect(m.ok && m.value.alternatingDigitSum).toBe(0);
+  });
+  it("zodiac sign and season", () => {
+    const r = parseDate("2026-12-26");
+    expect(r.ok && r.value.zodiacSign).toBe("Capricorn");
+    expect(r.ok && r.value.season).toBe("Winter");
+    const r2 = parseDate("2000-07-20");
+    expect(r2.ok && r2.value.zodiacSign).toBe("Cancer");
+    expect(r2.ok && r2.value.season).toBe("Summer");
+  });
+});

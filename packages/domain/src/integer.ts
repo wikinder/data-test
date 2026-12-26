@@ -38,6 +38,9 @@ export interface IntegerData {
   readonly mobius: number | null;
   readonly abundance: "perfect" | "abundant" | "deficient" | null;
   readonly digitSum: number;
+  readonly digitProduct: bigint;
+  /** Alternating digit sum from the units digit; divisible by 11 iff n is. */
+  readonly alternatingDigitSum: number;
   readonly digitalRoot: number;
   readonly isPerfectSquare: boolean;
   readonly squareRoot: bigint | null;
@@ -189,6 +192,8 @@ export function parseInteger(input: string): Result<IntegerData> {
             ? "abundant"
             : "deficient",
     digitSum: digitSum(absolute),
+    digitProduct: digitProduct(absolute),
+    alternatingDigitSum: alternatingDigitSum(absolute),
     digitalRoot: digitalRoot(absolute),
     isPerfectSquare: integerSquareRoot(absolute) ** 2n === absolute,
     squareRoot: perfectSquareRoot(absolute),
@@ -401,6 +406,22 @@ function triangularIndexOf(value: bigint): bigint | null {
 function digitSum(value: bigint): number {
   let sum = 0;
   for (const digit of value.toString()) sum += digit.charCodeAt(0) - 48;
+  return sum;
+}
+
+function digitProduct(value: bigint): bigint {
+  let product = 1n;
+  for (const digit of value.toString()) product *= BigInt(digit.charCodeAt(0) - 48);
+  return product;
+}
+
+function alternatingDigitSum(value: bigint): number {
+  const digits = value.toString();
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    const d = digits.charCodeAt(digits.length - 1 - i) - 48;
+    sum += i % 2 === 0 ? d : -d;
+  }
   return sum;
 }
 

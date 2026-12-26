@@ -85,6 +85,10 @@ export interface DateData {
   readonly gregorianJulianDifference: number;
   /** Chinese zodiac animal of the sexagenary year (Jan 1 year boundary here). */
   readonly zodiacAnimal: string;
+  /** Tropical zodiac sign by month/day (conventional date ranges). */
+  readonly zodiacSign: string;
+  /** Meteorological season, northern hemisphere. */
+  readonly season: string;
   readonly isFriday13th: boolean;
   /**
    * Approximate moon age in days and illuminated fraction, from the mean
@@ -252,6 +256,8 @@ export function parseDate(input: string): Result<DateData> {
     julianCalendarDate: formatCivil(julianCivilFromEpochDays(epochDays)),
     gregorianJulianDifference: julianEpochDays(year, month, day) - epochDays,
     zodiacAnimal: ZODIAC_ANIMALS[mod(year - 4, 12)]!,
+    zodiacSign: zodiacSignOf(month, day),
+    season: ["Winter","Winter","Spring","Spring","Spring","Summer","Summer","Summer","Autumn","Autumn","Autumn","Winter"][month - 1]!,
     isFriday13th: weekdayIndex === 5 && day === 13,
     moonAgeApprox: moonAgeApprox(epochDays),
     moonIlluminationApprox:
@@ -571,4 +577,16 @@ function moonAgeApprox(epochDays: number): number {
 
 function intlCalendar(year: number, month: number, day: number, calendar: string): string | null {
   return intlDate(year, month, day, `en-u-ca-${calendar}`, { dateStyle: "long" });
+}
+
+const ZODIAC_SIGNS: readonly (readonly [number, string])[] = [
+  [119, "Capricorn"], [218, "Aquarius"], [320, "Pisces"], [419, "Aries"],
+  [520, "Taurus"], [620, "Gemini"], [722, "Cancer"], [822, "Leo"],
+  [922, "Virgo"], [1022, "Libra"], [1121, "Scorpio"], [1221, "Sagittarius"],
+  [1231, "Capricorn"],
+];
+function zodiacSignOf(month: number, day: number): string {
+  const md = month * 100 + day;
+  for (const [until, sign] of ZODIAC_SIGNS) if (md <= until) return sign;
+  return "Capricorn";
 }
