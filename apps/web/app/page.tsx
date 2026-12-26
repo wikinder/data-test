@@ -291,9 +291,11 @@ function ResultPanel({ category, input }: { category: Category; input: string })
         <section className="pod" aria-label="Legal moves">
           <h3>Legal moves</h3>
           <ul className="move-links">
-            {result.moveLinks.map(({ move, canonical }) => (
+            {result.moveLinks.map(({ move, canonical, japanese }) => (
               <li key={move}>
-                <a href={`${BASE_PATH}/?${category}=${encodeURIComponent(canonical)}`}>{move}</a>
+                <a href={`${BASE_PATH}/?${category}=${encodeURIComponent(canonical)}`}>
+                  {japanese ? `${japanese} (${move})` : move}
+                </a>
               </li>
             ))}
           </ul>

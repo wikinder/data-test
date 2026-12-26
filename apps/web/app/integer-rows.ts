@@ -12,7 +12,11 @@ export type Described =
       rows: readonly Row[];
       swatch?: string;
       /** Legal moves linking to the resulting position (chess/shogi). */
-      moveLinks?: readonly { readonly move: string; readonly canonical: string }[];
+      moveLinks?: readonly {
+        readonly move: string;
+        readonly canonical: string;
+        readonly japanese?: string;
+      }[];
     }
   | { ok: false; error: string };
 

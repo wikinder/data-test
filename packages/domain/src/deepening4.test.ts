@@ -117,3 +117,14 @@ describe("precomputation-first factorization", () => {
     expect(inTable.ok && inTable.value.primalityMethod).toBe("precomputed");
   });
 });
+
+describe("shogi Japanese move notation", () => {
+  it("labels legal moves in Japanese", () => {
+    const r = parseShogi("▲７六歩 △３四歩");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const labels = r.value.legalMoveSuccessors.map((m) => m.japanese);
+    expect(labels).toContain("２二角成");
+    expect(labels).toContain("２六歩");
+  });
+});

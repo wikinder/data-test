@@ -61,7 +61,12 @@ export interface ShogiData {
   readonly legalMoveCount: number;
   readonly legalMoves: readonly string[];
   /** Each legal move with the canonical SFEN of the resulting position. */
-  readonly legalMoveSuccessors: readonly { readonly move: string; readonly canonical: string }[];
+  readonly legalMoveSuccessors: readonly {
+    readonly move: string;
+    readonly canonical: string;
+    /** Japanese notation, e.g. ７六歩, ２二角成, ５五角打. */
+    readonly japanese: string;
+  }[];
   readonly boardDiagram: string;
   readonly status: "normal" | "check" | "checkmate";
   /** Board+hands symmetry under 180-degree rotation with sides swapped. */
@@ -701,6 +706,7 @@ function parseSfen(input: string): Result<ShogiData> {
     legalMoveSuccessors: shogiMoves
       .map((move) => ({
         move: move.notation,
+        japanese: shogiJapaneseNotation(move),
         canonical: normalizeSfen(
           move.board,
           senteToMove ? "w" : "b",
@@ -1501,4 +1507,15 @@ function chessSuccessorFen(
     String(half),
     String(full),
   );
+}
+
+/** Japanese notation for a legal move: destination, piece, 成/打 suffix. */
+function shogiJapaneseNotation(move: ShogiMove): string {
+  const file = "９８７６５４３２１"[move.to % 9]!;
+  const rank = "一二三四五六七八九"[Math.floor(move.to / 9)]!;
+  const glyph = move.wasPromoted
+    ? (SHOGI_PROMOTED_GLYPHS[move.pieceType] ?? SHOGI_GLYPHS[move.pieceType]!)
+    : SHOGI_GLYPHS[move.pieceType]!;
+  const suffix = move.drop ? "打" : move.promote ? "成" : "";
+  return `${file}${rank}${glyph}${suffix}`;
 }
