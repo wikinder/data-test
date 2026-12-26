@@ -239,3 +239,19 @@ describe("date deepening 6", () => {
     expect(f13.ok && f13.value.isFriday13th).toBe(true);
   });
 });
+
+describe("color deepening 6", () => {
+  it("nearest named top 3, hue name, deltaE", () => {
+    const red = parseColor("#ff0000");
+    expect(red.ok && red.value.nearestNamedColors[0]?.name).toBe("red");
+    expect(red.ok && red.value.nearestNamedColors.length).toBe(3);
+    expect(red.ok && red.value.hueName).toBe("red");
+    expect(red.ok && red.value.isGrayscale).toBe(false);
+    const gray = parseColor("#808080");
+    expect(gray.ok && gray.value.hueName).toBe("achromatic");
+    expect(gray.ok && gray.value.isGrayscale).toBe(true);
+    const black = parseColor("#000000");
+    expect(black.ok && black.value.deltaEBlack).toBe(0);
+    expect(black.ok && black.value.deltaEWhite).toBeCloseTo(100);
+  });
+});

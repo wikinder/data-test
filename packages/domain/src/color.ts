@@ -72,6 +72,18 @@ export interface ColorData {
   readonly websafe: { readonly hex: string; readonly exact: boolean };
   /** RGB channels as percentages 0-100. */
   readonly rgbPercent: readonly [number, number, number];
+  /** Three nearest CSS named colors by CIE76 Lab distance. */
+  readonly nearestNamedColors: readonly {
+    readonly name: string;
+    readonly hex: string;
+    readonly deltaE: number;
+  }[];
+  /** Basic hue name (red, orange, ..., magenta) or "achromatic". */
+  readonly hueName: string;
+  readonly isGrayscale: boolean;
+  /** CIE76 delta E against pure black and pure white. */
+  readonly deltaEBlack: number;
+  readonly deltaEWhite: number;
 }
 
 export type ColorVisionKind = "protanopia" | "deuteranopia" | "tritanopia";
@@ -176,6 +188,11 @@ export function parseColor(input: string): Result<ColorData> {
     tones: mixScale(rgb, { red: 128, green: 128, blue: 128 }),
     websafe: nearestWebsafe(rgb),
     rgbPercent: [rgb.red / 2.55, rgb.green / 2.55, rgb.blue / 2.55],
+    nearestNamedColors: nearestNamedColors(rgb, 3),
+    hueName: hueNameOf(hsl.hue, hsl.saturation),
+    isGrayscale: rgb.red === rgb.green && rgb.green === rgb.blue,
+    deltaEBlack: deltaETo(rgb, { red: 0, green: 0, blue: 0 }),
+    deltaEWhite: deltaETo(rgb, { red: 255, green: 255, blue: 255 }),
   });
 }
 
@@ -434,4 +451,49 @@ function nearestWebsafe(rgb: Rgb): ColorData["websafe"] {
     hex: rgbToHex(snapped),
     exact: snapped.red === rgb.red && snapped.green === rgb.green && snapped.blue === rgb.blue,
   };
+}
+
+function deltaETo(rgb: Rgb, other: Rgb): number {
+  const a = xyzToLab(rgbToXyz(rgb));
+  const b = xyzToLab(rgbToXyz(other));
+  return Math.hypot(a.l - b.l, a.a - b.a, a.b - b.b);
+}
+
+function nearestNamedColors(rgb: Rgb, count: number): ColorData["nearestNamedColors"] {
+  const lab = xyzToLab(rgbToXyz(rgb));
+  const scored: { name: string; hex: string; deltaE: number }[] = [];
+  for (const entry of NAMED_COLORS.split(" ")) {
+    const [name, hex] = entry.split(":") as [string, string];
+    const candidate = {
+      red: Number.parseInt(hex.slice(0, 2), 16),
+      green: Number.parseInt(hex.slice(2, 4), 16),
+      blue: Number.parseInt(hex.slice(4, 6), 16),
+    };
+    const other = xyzToLab(rgbToXyz(candidate));
+    scored.push({
+      name,
+      hex,
+      deltaE: Math.hypot(lab.l - other.l, lab.a - other.a, lab.b - other.b),
+    });
+  }
+  return scored.toSorted((a, b) => a.deltaE - b.deltaE).slice(0, count);
+}
+
+function hueNameOf(hue: number, saturation: number): string {
+  if (saturation < 0.05) return "achromatic";
+  const names = [
+    "red",
+    "orange",
+    "yellow",
+    "chartreuse",
+    "green",
+    "spring green",
+    "cyan",
+    "azure",
+    "blue",
+    "violet",
+    "magenta",
+    "rose",
+  ] as const;
+  return names[Math.floor(((hue + 15) % 360) / 30)]!;
 }

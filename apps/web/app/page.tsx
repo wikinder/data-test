@@ -877,6 +877,16 @@ function describe(
           ["Shades (25/50/75% black)", d.shades.join(", ")],
           ["Tones (25/50/75% gray)", d.tones.join(", ")],
           ["Nearest web-safe", `${d.websafe.hex}${d.websafe.exact ? " (exact)" : ""}`],
+          [
+            "Nearest named colors (top 3)",
+            d.nearestNamedColors
+              .map((c) => `${c.name} #${c.hex} (ΔE ${format(c.deltaE)})`)
+              .join(", "),
+          ],
+          ["Hue name", d.hueName],
+          ["Grayscale color", String(d.isGrayscale)],
+          ["ΔE to black", format(d.deltaEBlack)],
+          ["ΔE to white", format(d.deltaEWhite)],
         ],
       };
     }
