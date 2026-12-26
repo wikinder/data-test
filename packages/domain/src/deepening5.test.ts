@@ -426,3 +426,19 @@ describe("more classifications", () => {
     expect(classes("131")).not.toContain("emirp");
   });
 });
+
+describe("large input robustness", () => {
+  it("30-digit repunit of 9s classifies without hanging", () => {
+    // Regression: multiplicative persistence used Number arithmetic and
+    // looped forever once the digit product overflowed to exponent form.
+    const r = parseInteger("9".repeat(30));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.digitSum).toBe(270);
+    expect(r.value.digitProduct).toBe(9n ** 30n);
+    expect(r.value.classifications).toContain("palindrome");
+  });
+  it("rejects more than 1000 digits", () => {
+    expect(parseInteger("1".repeat(1001)).ok).toBe(false);
+  });
+});

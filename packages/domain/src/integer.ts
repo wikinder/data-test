@@ -162,6 +162,7 @@ export function parseInteger(input: string): Result<IntegerData> {
   const divisorCount = factors === null ? null : countDivisors(factors);
   const divisorSum = factors === null ? null : sumDivisors(factors);
   const triangularIndex = triangularIndexOf(absolute);
+  const amicablePartner = amicablePartnerOf(value, factors);
   const previous = previousPrime(value);
   const next = nextPrime(value);
   return ok({
@@ -199,8 +200,8 @@ export function parseInteger(input: string): Result<IntegerData> {
     squareRoot: perfectSquareRoot(absolute),
     isTriangular: triangularIndex !== null,
     triangularIndex,
-    classifications: classificationsOf(value, absolute, factors, primality),
-    amicablePartner: amicablePartnerOf(value, factors),
+    classifications: classificationsOf(value, absolute, factors, primality, amicablePartner),
+    amicablePartner,
     primePi: primePiExact(value),
     primePiApprox: primePiApproxOf(value, false),
     primePiApproxLegendre: primePiApproxOf(value, true),
@@ -502,16 +503,27 @@ const SMALL_PRIMES: readonly bigint[] = [
  * is prime by deterministic Miller-Rabin below 2^64 and by a 16-base strong
  * probable-prime test above it.
  */
-export function factorize(value: bigint): readonly { prime: bigint; exponent: number }[] | null {
-  return factorizeWithMethod(value).factors;
+export function factorize(
+  value: bigint,
+  budgetIterations: number = INTEGER_FACTOR_BUDGET,
+): readonly { prime: bigint; exponent: number }[] | null {
+  return factorizeWithMethod(value, budgetIterations).factors;
 }
 
-function factorizeWithMethod(value: bigint): {
+function factorizeWithMethod(
+  value: bigint,
+  budgetIterations: number = INTEGER_FACTOR_BUDGET,
+): {
   factors: readonly { prime: bigint; exponent: number }[] | null;
   method: "precomputed" | "pollard-rho";
 } {
   if (value < 2n) return { factors: [], method: "precomputed" };
-  const budget = { remaining: INTEGER_FACTOR_BUDGET };
+  // Iteration cost grows with digit length; scale the budget so very
+  // large inputs still finish in seconds rather than minutes.
+  const digits = value.toString().length;
+  const scaled =
+    digits <= 28 ? budgetIterations : Math.floor(budgetIterations * (28 / digits) ** 2);
+  const budget = { remaining: Math.max(scaled, 10_000) };
   const found: bigint[] = [];
   const state = { usedPollardRho: false };
   if (!split(value, found, budget, state)) return { factors: null, method: "pollard-rho" };
@@ -726,6 +738,7 @@ function classificationsOf(
   absolute: bigint,
   factors: readonly { prime: bigint; exponent: number }[] | null,
   primality: Primality | null,
+  amicablePartner: bigint | null,
 ): readonly string[] {
   const names: string[] = [];
   if (value === 0n) names.push("zero");
@@ -741,8 +754,7 @@ function classificationsOf(
     if (sigma === 2n * value) names.push("perfect");
     else if (sigma > 2n * value) names.push("abundant");
     else names.push("deficient");
-    const partner = amicablePartnerOf(value, factors);
-    if (partner !== null) names.push(`amicable (with ${partner})`);
+    if (amicablePartner !== null) names.push(`amicable (with ${amicablePartner})`);
     if (isSmith(value, factors)) names.push("Smith");
     if (factors.length === 3 && factors.every((f) => f.exponent === 1)) names.push("sphenic");
     if (factors.every((f) => f.exponent >= 2)) names.push("powerful");
@@ -981,7 +993,9 @@ export function amicablePartnerOf(
   if (value <= 0n || factors === null) return null;
   const partner = sumDivisors(factors) - value;
   if (partner <= 0n || partner === value) return null;
-  const partnerFactors = factorize(partner);
+  // The partner is an auxiliary check; cap its factorization budget so a
+  // hard partner cannot dominate the whole page computation.
+  const partnerFactors = factorize(partner, 500_000);
   if (partnerFactors === null) return null;
   return sumDivisors(partnerFactors) - partner === value ? partner : null;
 }
@@ -1058,14 +1072,17 @@ export function romanNumeralOf(value: bigint): string | null {
 }
 
 export function persistenceOf(absolute: bigint, multiplicative: boolean): number {
-  let text = absolute.toString();
+  // Bigint throughout: a Number digit product overflows to exponent
+  // notation for large inputs and would loop forever.
+  let current = absolute;
   let steps = 0;
-  while (text.length > 1) {
-    const digits = [...text].map(Number);
-    const next = multiplicative
-      ? digits.reduce((a, d) => a * d, 1)
-      : digits.reduce((a, d) => a + d, 0);
-    text = String(next);
+  while (current >= 10n) {
+    let next = multiplicative ? 1n : 0n;
+    for (const digit of current.toString()) {
+      const d = BigInt(digit.charCodeAt(0) - 48);
+      next = multiplicative ? next * d : next + d;
+    }
+    current = next;
     steps += 1;
   }
   return steps;
