@@ -407,24 +407,24 @@ describe("checking and capturing moves", () => {
   });
 });
 
-const classesOf = (n: string) => {
+const classificationsOfInput = (n: string) => {
   const r = parseInteger(n);
   return r.ok ? r.value.classifications : [];
 };
 
 describe("more classifications", () => {
   it("Dudeney, Moran, digit economy", () => {
-    expect(classesOf("512")).toContain("Dudeney");
-    expect(classesOf("18")).toContain("Moran");
-    expect(classesOf("1024")).toContain("frugal");
-    expect(classesOf("49")).toContain("economical");
-    expect(classesOf("22")).toContain("extravagant");
+    expect(classificationsOfInput("512")).toContain("Dudeney");
+    expect(classificationsOfInput("18")).toContain("Moran");
+    expect(classificationsOfInput("1024")).toContain("frugal");
+    expect(classificationsOfInput("49")).toContain("economical");
+    expect(classificationsOfInput("22")).toContain("extravagant");
   });
   it("emirp, circular prime, palindromic prime", () => {
-    expect(classesOf("13")).toContain("emirp");
-    expect(classesOf("13")).toContain("circular prime");
-    expect(classesOf("131")).toContain("palindromic prime");
-    expect(classesOf("131")).not.toContain("emirp");
+    expect(classificationsOfInput("13")).toContain("emirp");
+    expect(classificationsOfInput("13")).toContain("circular prime");
+    expect(classificationsOfInput("131")).toContain("palindromic prime");
+    expect(classificationsOfInput("131")).not.toContain("emirp");
   });
 });
 
