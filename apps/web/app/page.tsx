@@ -350,6 +350,21 @@ function ResultPanel({ category, input }: { category: Category; input: string })
           </ul>
         </section>
       ) : null}
+      {(() => {
+        const related = relatedLinks(category, result.canonicalQueryValue);
+        return related.length > 0 ? (
+          <section className="pod" aria-label="Related">
+            <h3>Related</h3>
+            <ul className="move-links">
+              {related.map(({ label, value }) => (
+                <li key={label}>
+                  <a href={`${BASE_PATH}/?${category}=${encodeURIComponent(value)}`}>{label}</a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null;
+      })()}
       {pods.map((pod) => (
         <section key={pod.title} className="pod" aria-label={pod.title}>
           <h3>{pod.title}</h3>
@@ -368,6 +383,63 @@ function ResultPanel({ category, input }: { category: Category; input: string })
       ))}
     </section>
   );
+}
+
+
+/** Neighbouring values as links, Wolfram Alpha "related" style. */
+function relatedLinks(
+  category: Category,
+  canonical: string,
+): readonly { label: string; value: string }[] {
+  try {
+    switch (category) {
+      case "integer": {
+        const n = BigInt(canonical);
+        const links = [
+          { label: `${n - 1n}`, value: `${n - 1n}` },
+          { label: `${n + 1n}`, value: `${n + 1n}` },
+          { label: `2n = ${2n * n}`, value: `${2n * n}` },
+        ];
+        if (canonical.replace("-", "").length <= 20)
+          links.push({ label: `n² = ${n * n}`, value: `${n * n}` });
+        if (n !== 0n) links.push({ label: `-n = ${-n}`, value: `${-n}` });
+        return links;
+      }
+      case "date": {
+        const base = new Date(`${canonical}T00:00:00Z`);
+        if (Number.isNaN(base.getTime())) return [];
+        const shift = (days: number) => {
+          const d = new Date(base.getTime() + days * 86_400_000);
+          return d.toISOString().slice(0, 10);
+        };
+        return [
+          { label: `previous day ${shift(-1)}`, value: shift(-1) },
+          { label: `next day ${shift(1)}`, value: shift(1) },
+          { label: `one week later ${shift(7)}`, value: shift(7) },
+          { label: `one year later ${shift(365)}`, value: shift(365) },
+        ];
+      }
+      case "unicode": {
+        const cp = Number.parseInt(canonical, 16);
+        if (!Number.isInteger(cp)) return [];
+        const hex = (v: number) => v.toString(16).toUpperCase();
+        return [cp - 1, cp + 1]
+          .filter((v) => v >= 0 && v <= 0x10ffff)
+          .map((v) => ({ label: `U+${hex(v)}`, value: hex(v) }));
+      }
+      case "color": {
+        const m = /^#([0-9a-f]{6})$/i.exec(canonical);
+        if (!m) return [];
+        const v = Number.parseInt(m[1]!, 16);
+        const inv = `#${(0xffffff ^ v).toString(16).padStart(6, "0")}`;
+        return [{ label: `inverse ${inv}`, value: inv }];
+      }
+      default:
+        return [];
+    }
+  } catch {
+    return [];
+  }
 }
 
 /**
