@@ -434,7 +434,41 @@ function relatedLinks(
         if (!m) return [];
         const v = Number.parseInt(m[1]!, 16);
         const inv = `#${(0xffffff ^ v).toString(16).padStart(6, "0")}`;
-        return [{ label: `inverse ${inv}`, value: inv }];
+        const [r, g, b] = [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+        const gray = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
+        const grayHex = `#${gray.toString(16).padStart(2, "0").repeat(3)}`;
+        // HSL hue rotation by 180 degrees for the complementary color.
+        const max = Math.max(r, g, b) / 255;
+        const min = Math.min(r, g, b) / 255;
+        const l = (max + min) / 2;
+        const d = max - min;
+        const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+        let hue = 0;
+        if (d !== 0) {
+          if (max === r / 255) hue = ((g - b) / 255 / d) % 6;
+          else if (max === g / 255) hue = (b - r) / 255 / d + 2;
+          else hue = (r - g) / 255 / d + 4;
+          hue = (hue * 60 + 360) % 360;
+        }
+        const compHue = (hue + 180) % 360;
+        const c = (1 - Math.abs(2 * l - 1)) * sat;
+        const x = c * (1 - Math.abs(((compHue / 60) % 2) - 1));
+        const mm = l - c / 2;
+        const seg = Math.floor(compHue / 60) % 6;
+        const rgb = [
+          [c, x, 0],
+          [x, c, 0],
+          [0, c, x],
+          [0, x, c],
+          [x, 0, c],
+          [c, 0, x],
+        ][seg]!.map((ch) => Math.round((ch + mm) * 255));
+        const comp = `#${rgb.map((ch) => ch.toString(16).padStart(2, "0")).join("")}`;
+        return [
+          { label: `complementary ${comp}`, value: comp },
+          { label: `inverse ${inv}`, value: inv },
+          { label: `grayscale ${grayHex}`, value: grayHex },
+        ];
       }
       default:
         return [];
