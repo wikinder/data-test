@@ -15,7 +15,7 @@
     "typecheck": "nx run-many -t typecheck"
   },
   "devDependencies": {
-    "knip": "6.56.2",
+    "knip": "6.58.0",
     "nx": "24.1.1",
     "oxfmt": "0.83.0",
     "typescript": "6.0.3"
