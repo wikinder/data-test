@@ -22,6 +22,6 @@
     "@types/react-dom": "19.3.0",
     "oxlint": "1.98.0",
     "serve": "14.2.8",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }
