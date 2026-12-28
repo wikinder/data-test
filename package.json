@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "knip": "6.56.2",
-    "nx": "24.1.1",
+    "nx": "24.2.1",
     "oxfmt": "0.83.0",
     "typescript": "6.0.3"
   },
