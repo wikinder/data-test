@@ -5,7 +5,6 @@ import {
   parseColor,
   parseDate,
   parseInteger,
-  parseShogi,
   primePiExact,
   simulateColorVision,
 } from "./index";
@@ -71,24 +70,6 @@ describe("material scores", () => {
     const result = parseChess("rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     if (!result.ok) throw new Error(result.error);
     expect(result.value.materialBalance).toBe(9);
-  });
-
-  it("shogi start position is balanced including hands", () => {
-    const result = parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1");
-    if (!result.ok) throw new Error(result.error);
-    // Per side: 9P + 2L + 2N + 2S + 2G + B + R = 9+6+6+10+12+8+10 = 61.
-    expect(result.value.materialSente).toBe(61);
-    expect(result.value.materialGote).toBe(61);
-    expect(result.value.materialBalance).toBe(0);
-  });
-
-  it("shogi hands and promoted pieces score", () => {
-    // Sente has a rook in hand and a promoted pawn; gote is missing both.
-    const result = parseShogi("4k4/9/9/9/9/9/9/9/4K3+R b R 1");
-    if (!result.ok) throw new Error(result.error);
-    expect(result.value.materialSente).toBe(14 + 10);
-    expect(result.value.materialGote).toBe(0);
-    expect(result.value.materialBalance).toBe(24);
   });
 });
 

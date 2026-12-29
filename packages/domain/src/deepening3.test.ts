@@ -4,7 +4,7 @@ import { nearestNamedColor, parseColor } from "./color";
 import { civilFromIsoWeekDate, parseDate } from "./date";
 import { parseInteger, twinPrimeIndexOf } from "./integer";
 import { parseKanji } from "./kanji";
-import { parseChess, parseShogi } from "./positions";
+import { parseChess } from "./positions";
 import { unicodeClasses } from "./unicode-classes";
 
 describe("integer prime gaps and bit properties", () => {
@@ -140,19 +140,6 @@ describe("position hashes", () => {
     const noCastling = parseChess(fen.replace("KQkq", "-"));
     expect(noCastling.ok && noCastling.value.zobristHash).not.toBe(
       first.ok ? first.value.zobristHash : "",
-    );
-  });
-  it("hashes shogi positions ignoring the move number", () => {
-    const sfen = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
-    const first = parseShogi(sfen);
-    const later = parseShogi(sfen.replace(/ 1$/, " 41"));
-    expect(first.ok && first.value.positionHash).toMatch(/^[0-9a-f]{16}$/);
-    expect(first.ok && later.ok && first.value.positionHash).toBe(
-      later.ok ? later.value.positionHash : "",
-    );
-    const goteToMove = parseShogi(sfen.replace(" b ", " w "));
-    expect(goteToMove.ok && goteToMove.value.positionHash).not.toBe(
-      first.ok ? first.value.positionHash : "",
     );
   });
 });

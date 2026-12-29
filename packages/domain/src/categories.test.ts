@@ -6,7 +6,6 @@ import {
   parseChess,
   parseEmoji,
   parseInteger,
-  parseShogi,
   parseUnicode,
   previousPrime,
 } from "./index";
@@ -206,49 +205,5 @@ describe("chess positions", () => {
     expect(parseChess("4k3/8/8/8/8/8/PPPPPPPP/QQQQK3 w - - 0 1").ok).toBe(false);
     // En passant square with no pawn behind it.
     expect(parseChess("4k3/8/8/8/8/8/8/4K3 w - e6 0 1").ok).toBe(false);
-  });
-});
-
-describe("shogi positions (position only)", () => {
-  it("start position has 30 legal moves", () => {
-    const result = parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1");
-    expect(result.ok && result.value.legalMoveCount).toBe(30);
-    expect(result.ok && result.value.status).toBe("normal");
-    expect(result.ok && result.value.pieceCounts.find((p) => p.piece === "P")).toEqual({
-      piece: "P",
-      sente: 9,
-      gote: 9,
-    });
-    expect(result.ok && result.value.legalMoves).toContain("7g7f");
-    expect(result.ok && result.value.legalMoves.length).toBe(30);
-    expect(result.ok && result.value.boardDiagram).toContain("玉");
-  });
-
-  it("hands and promotion", () => {
-    const result = parseShogi("lnsgkgsnl/1r5b1/1pppppppp/9/9/9/PPPPPPPP1/1B5R1/LNSGKGSNL w Pp 5");
-    expect(result.ok && result.value.pieceCounts.find((p) => p.piece === "P")).toEqual({
-      piece: "P",
-      sente: 9,
-      gote: 9,
-    });
-  });
-
-  it("rejects illegal positions", () => {
-    expect(parseShogi("9/9/9/9/9/9/9/9/9 b - 1").ok).toBe(false);
-    // Nifu: two sente pawns on one file.
-    expect(parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/P8/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1").ok).toBe(
-      false,
-    );
-    // Dead pawn on the last rank.
-    expect(parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/1PPPPPPPP/1B5R1/LNSGKGSNL b - 1").ok).toBe(
-      true,
-    );
-    expect(parseShogi("Pnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1").ok).toBe(
-      false,
-    );
-    // Too many pawns in total.
-    expect(parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b P 1").ok).toBe(
-      false,
-    );
   });
 });

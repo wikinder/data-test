@@ -5,7 +5,6 @@ import {
   parseColor,
   parseDate,
   parseEmoji,
-  parseShogi,
   parseUnicode,
   type KanjiData,
   type UnicodeData,
@@ -16,7 +15,7 @@ import { useSearchParams } from "next/navigation";
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
-type Category = "integer" | "date" | "color" | "unicode" | "kanji" | "emoji" | "chess" | "shogi";
+type Category = "integer" | "date" | "color" | "unicode" | "kanji" | "emoji" | "chess";
 
 const CATEGORIES: readonly Category[] = [
   "integer",
@@ -26,7 +25,6 @@ const CATEGORIES: readonly Category[] = [
   "kanji",
   "emoji",
   "chess",
-  "shogi",
 ];
 
 const FORMS: readonly { category: Category; label: string; placeholder: string }[] = [
@@ -40,12 +38,6 @@ const FORMS: readonly { category: Category; label: string; placeholder: string }
     category: "chess",
     label: "Chess position (FEN)",
     placeholder: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-  },
-  {
-    category: "shogi",
-    label: "Shogi position (SFEN / kifu)",
-    placeholder:
-      "\u26177\u516D\u6B69\u26163\u56DB\u6B69\u26172\u4E8C\u89D2\u6210\u2616\u540C\u9280",
   },
 ];
 
@@ -64,22 +56,6 @@ const EXAMPLES: readonly { label: string; category: Category; value: string }[] 
     label: "Chess position: fool's mate (FEN)",
     category: "chess",
     value: "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
-  },
-  {
-    label:
-      "Shogi kifu from the initial position (Japanese): \u26177\u516D\u6B69\u26163\u56DB\u6B69\u26172\u4E8C\u89D2\u6210\u2616\u540C\u9280",
-    category: "shogi",
-    value: "\u26177\u516D\u6B69\u26163\u56DB\u6B69\u26172\u4E8C\u89D2\u6210\u2616\u540C\u9280",
-  },
-  {
-    label: "Shogi kifu from the initial position (USI): 7g7f_3c3d_8h2b+_3a2b",
-    category: "shogi",
-    value: "7g7f_3c3d_8h2b+_3a2b",
-  },
-  {
-    label: "Shogi position: initial position (SFEN)",
-    category: "shogi",
-    value: "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
   },
 ];
 
@@ -421,13 +397,10 @@ function ResultPanel({ category, input }: { category: Category; input: string })
   );
 }
 
-
 /** TeX rendering (MathJax, Euler font) for formula-like rows. */
 function mathTexForRow(name: string, value: string): string | null {
   if (name === "Prime factorization" && /^[0-9^ ×]+$/.test(value)) {
-    const tex = value
-      .replace(/\^(\d+)/g, "^{$1}")
-      .replaceAll("×", "\\times");
+    const tex = value.replace(/\^(\d+)/g, "^{$1}").replaceAll("×", "\\times");
     return `\\(${tex}\\)`;
   }
   if (name.startsWith("Abundancy index")) {
@@ -542,13 +515,6 @@ function relatedLinks(
           {
             label: "initial position",
             value: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-          },
-        ];
-      case "shogi":
-        return [
-          {
-            label: "initial position",
-            value: "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
           },
         ];
       case "kanji":
@@ -872,25 +838,6 @@ const POD_GROUPS: Record<Category, readonly (readonly [string, readonly string[]
       ["File-mirror symmetric", "Rotation + color-swap symmetric", "Zobrist hash"],
     ],
   ],
-  shogi: [
-    [
-      "Position",
-      [
-        "Side to move",
-        "Status",
-        "Board",
-        "Canonical SFEN",
-        "Move number",
-        "Hands",
-        "Promoted on board",
-        "Sente king in check",
-        "Gote king in check",
-      ],
-    ],
-    ["Legal moves", ["Legal moves", "Legal move list (USI)"]],
-    ["Material", ["Material (sente)", "Material (gote)", "Material balance (sente - gote)"]],
-    ["Symmetry and hash", ["Rotation symmetric", "Position hash"]],
-  ],
 };
 
 function groupIntoPods(
@@ -1147,10 +1094,12 @@ function describe(
       const emojiEntry = emojiNameOf(d.codePoints.map((cp) => Number.parseInt(cp.slice(2), 16)));
       return {
         ok: true,
-        title: emojiEntry === null ? `Emoji ${d.canonical}` : `Emoji ${d.canonical} ${emojiEntry.cldrName}`,
+        title:
+          emojiEntry === null
+            ? `Emoji ${d.canonical}`
+            : `Emoji ${d.canonical} ${emojiEntry.cldrName}`,
         interpretation: d.canonical,
-        documentTitle:
-          emojiEntry === null ? d.canonical : `${d.canonical} ${emojiEntry.cldrName}`,
+        documentTitle: emojiEntry === null ? d.canonical : `${d.canonical} ${emojiEntry.cldrName}`,
         canonicalQueryValue: d.canonical,
         rows: [
           ...emojiNameRows(d, emojiNameOf),
@@ -1242,62 +1191,6 @@ function describe(
           ...d.pieceCounts.map(
             ({ piece, white, black }) =>
               [`Pieces ${piece}`, `white ${white}, black ${black}`] as Row,
-          ),
-        ],
-      };
-    }
-    case "shogi": {
-      const result = parseShogi(input);
-      if (!result.ok) return result;
-      const d = result.value;
-      return {
-        ok: true,
-        title: "Shogi position",
-        interpretation: d.boardDiagram,
-        documentTitle: `Shogi: ${d.sideToMove} to move, ${d.status}`,
-        canonicalQueryValue: d.canonical,
-        moveLinks: d.legalMoveSuccessors,
-        rows: [
-          ["Input kind", d.inputKind],
-          ...(d.kifu === null
-            ? []
-            : [
-                ["Moves applied", String(d.movesApplied)] as Row,
-                ["Kifu (USI)", d.kifu] as Row,
-                ...(d.kifuJapanese === null ? [] : [["Kifu (Japanese)", d.kifuJapanese] as Row]),
-              ]),
-          ["Side to move", d.sideToMove],
-          ["Status", d.status],
-          ["Legal moves", String(d.legalMoveCount)],
-          ["Legal move list (USI)", d.legalMoves.join(" ")],
-          ["Board", d.boardDiagram],
-          ["Canonical SFEN", d.canonical],
-          ["Position hash", d.positionHash],
-          ["Rotation symmetric", String(d.rotationSymmetric)],
-          ["Move number", String(d.moveNumber)],
-          ["Hands", d.hands],
-          ["Promoted on board", String(d.promotedOnBoard)],
-          ["Material (sente)", String(d.materialSente)],
-          ["Material (gote)", String(d.materialGote)],
-          ["Material balance (sente - gote)", String(d.materialBalance)],
-          ["Sente king in check", String(d.senteKingInCheck)],
-          ["Gote king in check", String(d.goteKingInCheck)],
-          ["Attacked squares (sente)", String(d.attackedSquaresSente)],
-          ["Attacked squares (gote)", String(d.attackedSquaresGote)],
-          ["Declaration points (sente)", `${d.declarationPointsSente} / 28`],
-          ["Declaration points (gote)", `${d.declarationPointsGote} / 27`],
-          ["Sente king in camp", String(d.senteKingInCamp)],
-          ["Gote king in camp", String(d.goteKingInCamp)],
-          ["Pieces in hand (sente)", String(d.handCountSente)],
-          ["Pieces in hand (gote)", String(d.handCountGote)],
-          [
-            "Move kinds",
-            `captures ${d.moveKinds.captures}, checks ${d.moveKinds.checks}, promotions ${d.moveKinds.promotions}, drops ${d.moveKinds.drops}`,
-          ],
-          ["Checking moves", d.checkingMoves.join(" ") || "none"],
-          ["Capturing moves", d.capturingMoves.join(" ") || "none"],
-          ...d.pieceCounts.map(
-            ({ piece, sente, gote }) => [`Pieces ${piece}`, `sente ${sente}, gote ${gote}`] as Row,
           ),
         ],
       };

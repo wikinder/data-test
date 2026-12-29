@@ -58,5 +58,5 @@ export type { EmojiData, UnicodeData } from "./characters";
 // parseKanji, unicodeName, unicodeClasses, and emojiName live behind the "./kanji" and
 // "./unicode-names" subpaths so their data tables load lazily.
 export type { KanjiData } from "./kanji";
-export { normalizeFen, normalizeSfen, parseChess, parseShogi } from "./positions";
-export type { ChessData, ShogiData } from "./positions";
+export { normalizeFen, parseChess } from "./positions";
+export type { ChessData } from "./positions";

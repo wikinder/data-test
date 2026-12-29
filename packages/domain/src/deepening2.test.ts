@@ -4,7 +4,7 @@ import { parseDate, sexagenary } from "./date";
 import { emojiName } from "./emoji-names";
 import { parseKanji } from "./kanji";
 import { collatzOf, goldbachOf, parseInteger } from "./integer";
-import { parseChess, parseShogi } from "./positions";
+import { parseChess } from "./positions";
 import { parseUnicode } from "./characters";
 import { unicodeClasses } from "./unicode-classes";
 
@@ -100,11 +100,5 @@ describe("position normalization and symmetry", () => {
     expect(result.ok && result.value.symmetry.fileMirror).toBe(false);
     const kings = parseChess("4k3/8/8/8/8/8/8/3K4 w - - 0 1");
     expect(kings.ok && kings.value.symmetry.rotationColorSwap).toBe(true);
-  });
-  it("normalizes SFEN hands order and counts", () => {
-    const result = parseShogi("4k4/9/9/9/9/9/9/9/4K4 b p2P 1");
-    expect(result.ok && result.value.canonical).toBe("4k4/9/9/9/9/9/9/9/4K4 b 2Pp 1");
-    const initial = parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1");
-    expect(initial.ok && initial.value.rotationSymmetric).toBe(true);
   });
 });

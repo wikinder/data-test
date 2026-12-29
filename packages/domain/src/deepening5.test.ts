@@ -111,7 +111,7 @@ describe("characters deepening 5", () => {
   });
 });
 
-import { parseChess, parseShogi } from "./positions";
+import { parseChess } from "./positions";
 
 describe("positions deepening 5", () => {
   it("chess structure", () => {
@@ -132,19 +132,6 @@ describe("positions deepening 5", () => {
     const hanging = parseChess("4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1");
     expect(hanging.ok && hanging.value.hangingWhite).toEqual([]); // defended by Ke1
     expect(hanging.ok && hanging.value.hangingBlack).toEqual(["qd5"]);
-  });
-  it("shogi attack and declaration points", () => {
-    const start = parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1");
-    expect(start.ok).toBe(true);
-    if (!start.ok) return;
-    expect(start.value.attackedSquaresSente).toBe(start.value.attackedSquaresGote);
-    expect(start.value.declarationPointsSente).toBe(0);
-    expect(start.value.senteKingInCamp).toBe(false);
-    expect(start.value.handCountSente).toBe(0);
-    const camp = parseShogi("4K4/9/9/9/9/9/9/9/4k4 b RB 1");
-    expect(camp.ok && camp.value.senteKingInCamp).toBe(true);
-    expect(camp.ok && camp.value.declarationPointsSente).toBe(10);
-    expect(camp.ok && camp.value.handCountSente).toBe(2);
   });
 });
 
@@ -183,17 +170,6 @@ describe("move kinds", () => {
     expect(queens.ok && queens.value.moveKinds.captures).toBe(1);
     expect(queens.ok && queens.value.moveKinds.checks).toBeGreaterThan(0);
   });
-  it("shogi", () => {
-    const start = parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1");
-    expect(start.ok && start.value.moveKinds).toEqual({
-      captures: 0,
-      checks: 0,
-      promotions: 0,
-      drops: 0,
-    });
-    const withHand = parseShogi("4k4/9/9/9/9/9/9/9/4K4 b P 1");
-    expect(withHand.ok && withHand.value.moveKinds.drops).toBeGreaterThan(0);
-  });
 });
 
 describe("characters deepening 6", () => {
@@ -209,18 +185,6 @@ describe("characters deepening 6", () => {
     expect(heart.ok && heart.value.withoutVariationSelectors).toBe("\u2764");
     expect(heart.ok && heart.value.textPresentationForm).toBe("\u2764\uFE0E");
     expect(heart.ok && heart.value.emojiPresentationForm).toBe("\u2764\uFE0F");
-  });
-});
-
-describe("top page shogi examples", () => {
-  it("Japanese and USI kifu reach the same position", () => {
-    const jp = parseShogi("▲７六歩 △３四歩 ▲２二角成 △同銀");
-    const usi = parseShogi("7g7f 3c3d 8h2b+ 3a2b");
-    expect(jp.ok).toBe(true);
-    expect(usi.ok).toBe(true);
-    if (!jp.ok || !usi.ok) return;
-    expect(jp.value.canonical).toBe(usi.value.canonical);
-    expect(jp.value.movesApplied).toBe(4);
   });
 });
 
@@ -336,46 +300,6 @@ describe("classification performance regression", () => {
   });
 });
 
-describe("shogi canonical kifu forms", () => {
-  const canonicalJp = "☗7六歩☖3四歩☗2二角成☖同銀";
-  const canonicalUsi = "7g7f_3c3d_8h2b+_3a2b";
-  it("canonical forms from any input form", () => {
-    for (const input of [
-      canonicalJp,
-      "▲７六歩 △３四歩 ▲２二角成 △同銀",
-      "7六歩3四歩2二角成同銀",
-      canonicalUsi,
-      "7g7f 3c3d 8h2b+ 3a2b",
-      "7g7f/3c3d/8h2b+/3a2b",
-      "7g7f3c3d8h2b+3a2b",
-    ]) {
-      const r = parseShogi(input);
-      expect(r.ok, input).toBe(true);
-      if (!r.ok) continue;
-      expect(r.value.kifu).toBe(canonicalUsi);
-      expect(r.value.kifuJapanese).toBe(canonicalJp);
-    }
-  });
-  it("slash USI kifu is not mistaken for SFEN, and vice versa", () => {
-    const kifu = parseShogi(canonicalUsi);
-    expect(kifu.ok && kifu.value.inputKind).toBe("usi-kifu");
-    const sfen = parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1");
-    expect(sfen.ok && sfen.value.inputKind).toBe("sfen");
-    expect(sfen.ok && sfen.value.kifu).toBeNull();
-  });
-  it("drop moves in concatenated and slash USI", () => {
-    // 7g7f 3c3d 8h2b+ 3a2b B*4e ... bishop drop after capture.
-    const slash = parseShogi("7g7f_3c3d_8h2b+_3a2b/B*4e");
-    const concat = parseShogi("7g7f3c3d8h2b+3a2bB*4e");
-    expect(slash.ok).toBe(true);
-    expect(concat.ok).toBe(true);
-    if (!slash.ok || !concat.ok) return;
-    expect(slash.value.kifu).toBe("7g7f_3c3d_8h2b+_3a2b_B*4e");
-    expect(concat.value.canonical).toBe(slash.value.canonical);
-    expect(slash.value.kifuJapanese).toContain("☗4五角打");
-  });
-});
-
 describe("digit and calendar extras", () => {
   it("digit product and alternating digit sum", () => {
     const r = parseInteger("12345");
@@ -399,11 +323,6 @@ describe("checking and capturing moves", () => {
     const r = parseChess("rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2");
     expect(r.ok && r.value.checkingMoves).toContain("d8h4");
     expect(r.ok && r.value.checkingMoves.length).toBe(r.ok ? r.value.moveKinds.checks : -1);
-  });
-  it("shogi initial position has no checks or captures", () => {
-    const r = parseShogi("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1");
-    expect(r.ok && r.value.checkingMoves).toEqual([]);
-    expect(r.ok && r.value.capturingMoves).toEqual([]);
   });
 });
 

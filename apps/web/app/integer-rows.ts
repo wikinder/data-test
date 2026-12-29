@@ -11,7 +11,7 @@ export type Described =
       canonicalQueryValue: string;
       rows: readonly Row[];
       swatch?: string;
-      /** Legal moves linking to the resulting position (chess/shogi). */
+      /** Legal moves linking to the resulting position (chess). */
       moveLinks?: readonly {
         readonly move: string;
         readonly canonical: string;

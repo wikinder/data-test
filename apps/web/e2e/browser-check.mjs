@@ -228,17 +228,11 @@ async function main() {
     await navigate(`${base}/?emoji=${encodeURIComponent("🍣")}`);
     check("emoji component name", await waitForText("SUSHI"));
 
-    // Chess and shogi board diagrams and material.
+    // Chess board diagram and material.
     const fen = encodeURIComponent("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     await navigate(`${base}/?chess=${fen}`);
     check("chess legal moves", await waitForText("Legal moves"));
     check("chess material", await waitForText("Material (white)"));
-    const sfen = encodeURIComponent(
-      "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
-    );
-    await navigate(`${base}/?shogi=${sfen}`);
-    check("shogi legal moves", await waitForText("Legal moves"));
-    check("shogi material", await waitForText("Material (sente)"));
 
     // Date holiday and color vision rows.
     await navigate(`${base}/?date=2026-09-22`);
@@ -247,7 +241,7 @@ async function main() {
     check("color vision row", await waitForText("Protanopia simulation"));
 
     // Deepened rows: Collatz/Goldbach, 干支/節気, harmonies/WCAG, CLDR,
-    // bidi class, kanji variants, canonical FEN/SFEN.
+    // bidi class, kanji variants, canonical FEN.
     await navigate(`${base}/?integer=100`);
     check("goldbach row", await waitForText("Goldbach partitions"));
     check("collatz row", await waitForText("Collatz steps to 1"));
@@ -287,8 +281,6 @@ async function main() {
     check("skin tone variations row", await waitForText("Skin tone variations"));
     await navigate(`${base}/?chess=${fen}`);
     check("zobrist row", await waitForText("Zobrist hash"));
-    await navigate(`${base}/?shogi=${sfen}`);
-    check("position hash row", await waitForText("Position hash"));
 
     // Detail page shows only its own category input, in pods.
     await navigate(`${base}/?integer=42`);
@@ -320,8 +312,8 @@ async function main() {
     check("repunit page loads", await waitForText("1111111111111111111"));
     check("related links pod", await waitForText("Related"));
     check("digit product row", await waitForText("Digit product"));
-    await navigate(`${base}/?shogi=${encodeURIComponent("7g7f_3c3d_8h2b+_3a2b")}`);
-    check("underscore kifu canonical row", await waitForText("7g7f_3c3d_8h2b+_3a2b"));
+    await navigate(`${base}/?chess=${fen}`);
+    check("canonical fen row", await waitForText("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"));
     check(
       "legal moves stay a ul of links",
       await evaluate(
@@ -342,15 +334,7 @@ async function main() {
       ),
     );
     await navigate(`${base}/`);
-    check("top page all inputs", await evaluate(`document.querySelectorAll("input").length === 8`));
-    check(
-      "readable shogi kifu examples",
-      await evaluate(
-        `document.body.innerText.includes("☗7六歩☖3四歩☗2二角成☖同銀") && document.body.innerText.includes("7g7f_3c3d_8h2b+_3a2b")`,
-      ),
-    );
-    await navigate(`${base}/?shogi=${encodeURIComponent("▲７六歩 △３四歩 ▲２二角成 △同銀")}`);
-    check("canonical kifu rows", await waitForText("☗7六歩☖3四歩☗2二角成☖同銀"));
+    check("top page all inputs", await evaluate(`document.querySelectorAll("input").length === 7`));
 
     // Keyboard: "/" focuses the first input; skip link exists.
     await navigate(`${base}/`);
